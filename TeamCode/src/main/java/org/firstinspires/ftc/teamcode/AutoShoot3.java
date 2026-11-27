@@ -83,6 +83,8 @@ public class AutoShoot3 extends OpMode {
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
+    private Servo blocker = null;
     protected DcMotor neoWindmill = null;
     protected double intakePower;
 
@@ -143,6 +145,8 @@ public class AutoShoot3 extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setPosition(0);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -194,6 +198,7 @@ public class AutoShoot3 extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
 
         if (elapsed > 4_500) {
+            blocker.setPosition(0);
             launcher.setVelocity(0);
             neoWindmill.setPower(0);
             launcher.setPower(0);
@@ -213,15 +218,9 @@ public class AutoShoot3 extends OpMode {
         }
 
         if (!launch_Done) {
-            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                phase = "shooting";
-                telemetry.addData("launch done", "launch_speed_reached");
-                windmillFeeder.feed();
-                intakePower += 0.5;
-            } else {
-                telemetry.addData("launch done", "launch_speed_not_reached");
-                windmillFeeder.stop();
-            }
+            phase = "shooting";
+            blocker.setPosition(0.3);
+            intakePower += 0.5;
         }
         if (elapsed>8_000){
             if (!flower_Done){

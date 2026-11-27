@@ -6,7 +6,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
 
 /*
@@ -39,16 +38,13 @@ public class AutoShootGarden extends GardenAutoBase {
         }
         if (elapsed > 18_000 && elapsed < 26_000) {
             launcher.setVelocity(autoLauncherTargetVelocity());
-            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                windmillFeeder.feed();
-                neoWindmill.setPower(1);
-                intakePower += 0.5;
-            } else {
-                windmillFeeder.stop();
-            }
+            blocker.setPosition(0.3);
+            neoWindmill.setPower(1);
+            intakePower += 0.5;
         }
         if (!kaboom && elapsed > 26_000) {
             kaboom = true;
+            blocker.setPosition(0);
             phase = "parking";
             switchTo(follow(follower, park()));
         }

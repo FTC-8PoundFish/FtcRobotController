@@ -71,6 +71,8 @@ public abstract class GardenAutoBase extends OpMode {
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
+    protected Servo blocker = null;
     protected DcMotor neoWindmill = null;
     protected double intakePower;
 
@@ -156,6 +158,8 @@ public abstract class GardenAutoBase extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setPosition(0);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -212,6 +216,7 @@ public abstract class GardenAutoBase extends OpMode {
             launcher.setPower(0);
             if (!launch_Done) {
                 launch_Done = true;
+                blocker.setPosition(0);
                 phase = "driving to garden approach";
                 schedule(follow(follower, toGardenAproach()));
             }
@@ -230,15 +235,9 @@ public abstract class GardenAutoBase extends OpMode {
         }
 
         if (!launch_Done) {
-            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                phase = "shooting";
-                telemetry.addData("launch done", "launch_speed_reached");
-                windmillFeeder.feed();
-                intakePower += 0.5;
-            } else {
-                telemetry.addData("launch done", "launch_speed_not_reached");
-                windmillFeeder.stop();
-            }
+            phase = "shooting";
+            blocker.setPosition(0.3);
+            intakePower += 0.5;
         }
         telemetry.update();
     }

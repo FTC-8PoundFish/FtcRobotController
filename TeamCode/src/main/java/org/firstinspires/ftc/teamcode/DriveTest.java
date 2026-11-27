@@ -75,7 +75,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * class is instantiated on the Robot Controller and executed.
  *
  * This particular OpMode just executes a basic Tank Drive Teleop for a two wheeled robot
- * It includes all the skeletal structure that all linear OpModes contain.
+ * It icludes all the skeletal structure that all linear OpModes contain.
  *
  * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
@@ -86,13 +86,14 @@ import com.qualcomm.robotcore.hardware.Servo;
  * commented out for now. To bring it back, pass the alliance color (red = true/false)
  * into TagAimer.
  */
-@TeleOp(name = "DriveTest", group = "OpMode")
+@TeleOp(name = "Driving", group = "OpMode")
 public class DriveTest extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
     private DcMotorEx launcher = null;
     private DcMotor neoWindmill = null;
     private DcMotor intake = null;
+    private Servo blocker = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
     double flowerPos;
     protected final PoseFactory p = PoseFactory.degrees();
@@ -103,9 +104,41 @@ public class DriveTest extends OpMode {
     // For detecting a new square press (down this loop, up last loop).
     private boolean squareWasDown = false;
     // True from a circle press until turn() finishes (or it's cancelled).
-    private boolean turningToHive = false;
     // For detecting a new circle press (down this loop, up last loop).
     private boolean circleWasDown = false;
+
+    // aimTurret(): like turn(), but moves the turret servo instead of the robot.
+    // Calibrate these on the robot:
+    //   TURRET_CENTER: servo position with the turret facing straight ahead.
+    //   TURRET_POS_PER_DEG: servo position change per degree of turret rotation (worked out
+    //     from the gear ratio below), with increasing position = turret turns counter-clockwise
+    //     (left). Make TURRET_GEAR_RATIO negative if the turret turns the other way.
+    private static final double TURRET_CENTER = 0.5;
+    // The servo turns TURRET_GEAR_RATIO degrees for every 1 degree the turret turns, and its
+    // full 0..1 travel is SERVO_RANGE_DEG degrees. So 1 degree of turret needs
+    // TURRET_GEAR_RATIO / SERVO_RANGE_DEG of servo position, and the turret can reach
+    // SERVO_RANGE_DEG / TURRET_GEAR_RATIO degrees in total (about +/-55 deg from center).
+    private static final double TURRET_GEAR_RATIO = 2.75;
+    private static final double SERVO_RANGE_DEG = 300.0;
+    private static final double turretHome = 0.5;
+    private static final double TURRET_POS_PER_DEG = TURRET_GEAR_RATIO / SERVO_RANGE_DEG;
+    // With a tag in view, correct this fraction of the camera error each loop (a full
+    // correction every loop overshoots because the camera lags behind the servo).
+    private static final double TURRET_TAG_GAIN = 0.2;
+    private static final long TURRET_TIMEOUT_MS = 3_000;
+    // True from an R1 press until aimTurret() finishes (or it's cancelled). launch() doesn't
+    // feed while this is true.
+    private boolean aimingTurret = false;
+    private long turretAimStartedAt;
+    // Set once the Limelight sees a tag during this R1 press; from then on aimTurret() aims
+    // with the camera instead of odometry.
+    private boolean tagSeenWhileAimingTurret = false;
+    // Last position sent to the turret servo.
+    private double turretPos = TURRET_CENTER;
+    // Manual turret: gamepad2 R1 raises turretPos, R2 lowers it, by this much per second held.
+    private static final double TURRET_MANUAL_PER_SEC = 0.25;
+    // getRuntime() of the previous loop, for the manual turret speed; -1 before the first loop.
+    private double lastLoopTime = -1;
     // When the current turn started; it gives up after TURN_TIMEOUT_MS.
     private long turnStartedAt;
     private static final long TURN_TIMEOUT_MS = 3_000;
@@ -114,6 +147,7 @@ public class DriveTest extends OpMode {
     private CRServo rightIntakeServo = null;
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    private Servo turret = null;
     boolean stopIntake = false;
     private long timeNow;
     // When right_bumper started being held, or -1 when it isn't held.
@@ -162,6 +196,9 @@ public class DriveTest extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
+        turret = hardwareMap.get(Servo.class, "turret");
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        turret.setPosition(turretHome);
         intake.setZeroPowerBehavior(BRAKE);
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -326,30 +363,33 @@ public class DriveTest extends OpMode {
         // own. Pressing circle again, moving a stick, or TURN_TIMEOUT_MS cancels it.
         boolean circlePressed = gamepad1.circle && !circleWasDown;
         circleWasDown = gamepad1.circle;
-        if (circlePressed) {
-            if (turningToHive) {
-                turningToHive = false;
-                telemetry.addData("Turn", "cancelled (circle)");
-            } else {
-                turningToHive = true;
-                turnStartedAt = System.currentTimeMillis();
-                tagSeenWhileTurning = false;
-                Pose current = follower.pose();
-                hiveHeading = Math.atan2(Hive.y() - current.y(), Hive.x() - current.x());
+        // The turret aim (aimTurret()) is started by pressing R1 together with the launcher; see
+        // launch(). It finishes on its own, and the robot can keep driving meanwhile.
+        if (aimingTurret && System.currentTimeMillis() - turretAimStartedAt > TURRET_TIMEOUT_MS) {
+            aimingTurret = false;
+            telemetry.addData("Turret", "timed out");
+        }
+        // Manual turret on gamepad2: hold R1 to raise turretPos, R2 to lower it. Either one
+        // cancels an R1 turret aim in progress (so feeding can start).
+        double now = getRuntime();
+        double dt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
+        lastLoopTime = now;
+        boolean turretUp = gamepad2.right_bumper;
+        boolean turretDown = gamepad2.right_trigger_pressed;
+        if (turretUp != turretDown) {  // ignore both held at once
+            if (aimingTurret) {
+                aimingTurret = false;
+                telemetry.addData("Turret", "cancelled (manual)");
             }
+            double step = TURRET_MANUAL_PER_SEC * dt;
+            setTurret(turretPos + (turretUp ? step : -step));
         }
-        if (turningToHive && (drive != 0 || strafe != 0 || turn != 0)) {
-            turningToHive = false;
-            telemetry.addData("Turn", "cancelled (stick)");
+        if (aimingTurret) {
+            aimTurret();  // sets aimingTurret = false once it's done
         }
-        if (turningToHive && System.currentTimeMillis() - turnStartedAt > TURN_TIMEOUT_MS) {
-            turningToHive = false;
-            telemetry.addData("Turn", "timed out");
-        }
-        if (turningToHive) {
-            turn();  // sets turningToHive = false once it's done
-            return;
-        }
+        telemetry.addData("Turret pos", "%.3f (center %.3f) - gamepad2 R1 up / R2 down",
+                turretPos, TURRET_CENTER);
+        telemetry.addData("PosNow",turret.getPosition());
 
         // apply the calculated values to the motors.
         frontLeft.setPower(speeds[0]);
@@ -403,52 +443,46 @@ public class DriveTest extends OpMode {
         intakeLatchedOn = false;
         stopIntake = false;
         rightBumperHeldSince = -1;
+        // Cancel any circle turn or y turret aim, so neither picks up again after release.
+        // The turret servo just stays where it is.
+        aimingTurret = false;
         telemetry.addData("PANIC STOP", "release dpad_right to drive again");
         telemetry.update();
     }
-
-    // Rotate in place. Call every loop while turningToHive is true. Only a turn power goes to
-    // the wheels (no drive or strafe), so x and y stay put and only the heading changes.
-    //   No tag seen yet: turn toward hiveHeading using odometry.
-    //   Once the Limelight sees a tag: aim with the camera instead, turning until that tag is
-    //   in the center of the image (tx within TURN_TOLERANCE_DEG). If the tag is lost after
-    //   that, stop rather than swing back toward the odometry heading.
-    // Finishes (turningToHive = false) once there's nothing left to turn: tag centered, tag
-    // lost, or Hive heading reached.
-    private void turn() {
+    private void aimTurret() {
         Double tx = tagTx();
         if (tx != null) {
-            tagSeenWhileTurning = true;
+            tagSeenWhileAimingTurret = true;
         }
-        double power = 0;
-        if (tagSeenWhileTurning) {
+        if (tagSeenWhileAimingTurret) {
             if (tx == null) {
-                telemetry.addData("Turn", "tag lost, stopped");
-            } else if (Math.abs(tx) <= TURN_TOLERANCE_DEG) {
-                telemetry.addData("Turn", "tag centered (tx %.1f deg)", tx);
-            } else {
-                // tx > 0: tag is right of center, so turn clockwise (positive power).
-                power = Math.max(-TURN_MAX_POWER, Math.min(TURN_MAX_POWER, TURN_KP * tx));
-                telemetry.addData("Turn", "centering tag, tx %.1f deg, power %.2f", tx, power);
+                telemetry.addData("Turret", "tag lost, stopped at %.3f", turretPos);
+                aimingTurret = false;
+                return;
             }
+            if (Math.abs(tx) <= TURN_TOLERANCE_DEG) {
+                telemetry.addData("Turret", "tag centered (tx %.1f deg) at %.3f", tx, turretPos);
+                aimingTurret = false;
+                return;
+            }
+            // tx > 0: tag is right of center, so turn the turret clockwise (position down).
+            setTurret(turretPos - TURRET_TAG_GAIN * tx * TURRET_POS_PER_DEG);
+            telemetry.addData("Turret", "centering tag, tx %.1f deg, pos %.3f", tx, turretPos);
         } else {
-            double error = hiveHeading - follower.pose().heading();
-            double errorDeg = Math.toDegrees(Math.atan2(Math.sin(error), Math.cos(error)));
-            if (Math.abs(errorDeg) > TURN_TOLERANCE_DEG) {
-                // Positive turn power rotates clockwise (heading goes down), like the right
-                // stick, so a positive error (need to turn counter-clockwise) needs negative power.
-                power = Math.max(-TURN_MAX_POWER, Math.min(TURN_MAX_POWER, -TURN_KP * errorDeg));
-            }
-            telemetry.addData("Turn", "facing Hive, error %.1f deg, power %.2f", errorDeg, power);
+            Pose current = follower.pose();
+            double toHive = Math.atan2(Hive.y() - current.y(), Hive.x() - current.x());
+            double rel = toHive - current.heading();
+            double relDeg = Math.toDegrees(Math.atan2(Math.sin(rel), Math.cos(rel)));
+            setTurret(TURRET_CENTER + relDeg * TURRET_POS_PER_DEG);
+            telemetry.addData("Turret", "facing Hive, %.1f deg from forward, pos %.3f",
+                    relDeg, turretPos);
         }
-        // Same mecanum formula as the sticks, with drive = strafe = 0.
-        frontLeft.setPower(power);
-        frontRight.setPower(-power);
-        backLeft.setPower(power);
-        backRight.setPower(-power);
-        if (power == 0) {
-            turningToHive = false;  // done
-        }
+    }
+
+    // Send a position to the turret, kept inside the servo's 0..1 range.
+    private void setTurret(double pos) {
+        turretPos = Math.max(0.0, Math.min(1.0, pos));
+        turret.setPosition(turretPos);
     }
 
     // Horizontal angle (tx, degrees) from the camera's center to the visible AprilTag closest
@@ -481,9 +515,18 @@ public class DriveTest extends OpMode {
         if (gamepad1.right_bumper) {
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
+                // R1 just pressed: aim the turret at the Hive while the launcher spins up.
+                // Feeding waits until the aim is finished (below).
+                aimingTurret = true;
+                turretAimStartedAt = System.currentTimeMillis();
+                tagSeenWhileAimingTurret = false;
             }
             launcher.setVelocity(launcherTargetVelocity());
         } else {
+            if (aimingTurret && rightBumperHeldSince >= 0) {
+                aimingTurret = false;  // R1 released before the aim finished
+                telemetry.addData("Turret", "cancelled (R1 released)");
+            }
             rightBumperHeldSince = -1;
             launcher.setVelocity(500);
         }
@@ -501,15 +544,17 @@ public class DriveTest extends OpMode {
         // up to launcherMinVelocity.
         boolean heldLongEnough = rightBumperHeldSince >= 0
                 && System.currentTimeMillis() - rightBumperHeldSince > 5_000;
-        if (gamepad1.right_bumper
-                && (launcher.getVelocity() > launcherMinVelocity() || heldLongEnough)) {
-            windmillFeeder.feed();
-        } else {
-            if (gamepad1.left_bumper) {
-                windmillFeeder.reverse();
+        if (gamepad1.right_bumper) {
+            // Hold the balls until the turret has finished aiming (tag centered, tag lost,
+            // timed out, or cancelled), then feed.
+            if (aimingTurret) {
+                telemetry.addData("Feed", "waiting for turret aim");
             } else {
-                windmillFeeder.stop();
+               blocker.setPosition(0.6);
             }
+        } else {
+                blocker.setPosition(0);
+                turret.setPosition(turretHome);
         }
     }
 }

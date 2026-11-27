@@ -21,7 +21,6 @@ import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.forward;
-import static org.firstinspires.ftc.config.LauncherConfig.nectarTargetVelocity;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
@@ -40,6 +39,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
+import org.firstinspires.ftc.teamcode.WindmillFeeder;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -59,6 +59,7 @@ public abstract class GardenAutoBase extends OpMode {
     protected Follower follower;
     protected final PoseFactory p = PoseFactory.degrees();
     private final Pose shootPose = p.of(144-forward, 48, shootHeadingUsed);
+
     private final Pose startPose = p.of(144, 48, 0);
     protected final Pose park = p.of(GARDEN_PARK_X, GARDEN_PARK_Y, 0);
     protected final Pose gardenPose = p.of(144,0,0);
@@ -69,12 +70,12 @@ public abstract class GardenAutoBase extends OpMode {
 
     protected DcMotorEx launcher = null;
     private DcMotor intake = null;
-    // Second launcher ("launcher2"), same as Driving's nectarLauncher. Spins at
-    // LauncherConfig.nectarTargetVelocity whenever the main launcher is on.
-    protected DcMotorEx nectarLauncher = null;
+    private CRServo leftIntakeServo = null;
+    private CRServo rightIntakeServo = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    protected DcMotor neoWindmill = null;
     protected double intakePower;
 
     // Which step of the auto we're in; shown every loop.
@@ -82,37 +83,7 @@ public abstract class GardenAutoBase extends OpMode {
 
     private GoBildaPinpointDriver odo;
 
-    // Windmill CR servos, same as NewGen Driving:
-    //   Windmill  ("pollenServo1") and Windmill4 ("nectarServo2") run with the intake, and
-    //   Windmill also runs while feeding.
-    //   Windmill2 ("pollenServo2") and Windmill3 ("nectarServo1") feed the launchers
-    //   (windmillFeeder).
-    protected CRServo Windmill = null;
-    protected CRServo Windmill2 = null;
-    protected CRServo Windmill3 = null;
-    protected CRServo Windmill4 = null;
     protected WindmillFeeder windmillFeeder;
-
-    // Intake motor plus the two windmills that run with it, as in Driving.
-    protected void setIntake(double power) {
-        intake.setPower(power);
-        Windmill.setPower(power);
-        Windmill4.setPower(power);
-    }
-
-    // Feed both launchers, as in Driving's right bumper.
-    protected void feed() {
-        Windmill.setPower(1);
-        windmillFeeder.feed();
-    }
-
-    // Same check as Driving: pollen launcher up to speed, and the nectar launcher within the
-    // same gap of nectarTargetVelocity.
-    protected boolean launchersReady() {
-        int gap = autoLauncherTargetVelocity() - autoLauncherMinVelocity();
-        return launcher.getVelocity() >= autoLauncherMinVelocity()
-                && nectarLauncher.getVelocity() > nectarTargetVelocity - gap;
-    }
 
     /**
      * Called every loop once the 6s shooting window is over, after the shared garden
@@ -178,14 +149,10 @@ public abstract class GardenAutoBase extends OpMode {
         follower = org.firstinspires.ftc.teamcode.Constants.create(hardwareMap);
         follower.setPose(startPose);
         follower.update();
-        Windmill = hardwareMap.get(CRServo.class, "pollenServo1");
-        Windmill2 = hardwareMap.get(CRServo.class, "pollenServo2");
-        Windmill3 = hardwareMap.get(CRServo.class, "nectarServo1");
-        Windmill4 = hardwareMap.get(CRServo.class, "nectarServo2");
-        Windmill.setPower(0);
-        Windmill4.setPower(0);
-        windmillFeeder = new WindmillFeeder(Windmill3, Windmill2);
-        windmillFeeder.stop();
+        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
+        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
+        neoWindmill.setPower(0);
+        windmillFeeder = new WindmillFeeder(neoWindmill);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -193,14 +160,17 @@ public abstract class GardenAutoBase extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "pollenFlywheel");
+        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        nectarLauncher = hardwareMap.get(DcMotorEx.class, "launcher2");
-        nectarLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        nectarLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
+        leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
+        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
+        leftIntakeServo.setPower(0);
+        rightIntakeServo.setPower(0);
     }
 
     @Override
@@ -216,13 +186,14 @@ public abstract class GardenAutoBase extends OpMode {
             throw new RuntimeException("wrong speed " + speed);
         }
         launcher.setVelocity(speed);
-        nectarLauncher.setVelocity(nectarTargetVelocity);
         phase = "driving to shootPose: " + speed + ":" + shootPose;
     }
 
     @Override
     public void loop() {
-        setIntake(1);
+        intake.setPower(1);
+        leftIntakeServo.setPower(1);
+        rightIntakeServo.setPower(1);
 
         follower.update();
         Scheduler.execute();
@@ -241,8 +212,7 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (elapsed > 6_000) {
             launcher.setVelocity(0);
-            nectarLauncher.setVelocity(0);
-            windmillFeeder.stop();
+            neoWindmill.setPower(0);
             launcher.setPower(0);
             if (!launch_Done) {
                 launch_Done = true;
@@ -264,10 +234,10 @@ public abstract class GardenAutoBase extends OpMode {
         }
 
         if (!launch_Done) {
-            if (launchersReady()) {
+            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
                 phase = "shooting";
                 telemetry.addData("launch done", "launch_speed_reached");
-                feed();
+                windmillFeeder.feed();
                 intakePower += 0.5;
             } else {
                 telemetry.addData("launch done", "launch_speed_not_reached");

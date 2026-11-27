@@ -100,6 +100,8 @@ public class ThreeTips extends OpMode {
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
+    private Servo blocker = null;
     protected DcMotor neoWindmill = null;
     protected double intakePower;
     private Limelight3A limelight;
@@ -196,6 +198,7 @@ public class ThreeTips extends OpMode {
                     launching = false;
                     launcher.setVelocity(0);
                     windmillFeeder.stop();
+                    blocker.setPosition(0);
                 }));
     }
 
@@ -280,6 +283,8 @@ public class ThreeTips extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setPosition(0);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -323,6 +328,7 @@ public class ThreeTips extends OpMode {
             launching = false;
             launcher.setVelocity(0);
             windmillFeeder.stop();
+            blocker.setPosition(0);
             Scheduler.reset();  // cancel whatever command is still running
             follower.stop();    // and stop the drivetrain from following its path
             schedule(sequential(
@@ -345,14 +351,8 @@ public class ThreeTips extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
 
         if (launching) {
-            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                telemetry.addData("launch", "launch_speed_reached");
-                windmillFeeder.feed();
-                intakePower += 0.5;
-            } else {
-                telemetry.addData("launch", "launch_speed_not_reached");
-                windmillFeeder.stop();
-            }
+            blocker.setPosition(0.3);
+            intakePower += 0.5;
         }
         telemetry.update();
     }

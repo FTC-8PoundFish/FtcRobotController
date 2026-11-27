@@ -78,6 +78,8 @@ public abstract class AutoShootBASE extends OpMode {
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
+    private Servo blocker = null;
     private DcMotor neoWindmill = null;
     double intakePower;
 
@@ -165,6 +167,7 @@ public abstract class AutoShootBASE extends OpMode {
                     launching = false;
                     launcher.setVelocity(0);
                     windmillFeeder.stop();
+                    blocker.setPosition(0);
                 }));
     }
 
@@ -351,6 +354,8 @@ public abstract class AutoShootBASE extends OpMode {
         leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
         leftIntakeServo.setPower(0);
         rightIntakeServo.setPower(0);
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setPosition(0);
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
@@ -437,13 +442,7 @@ public abstract class AutoShootBASE extends OpMode {
                 : "none");
 
         if (launching) {
-            if (launcher.getVelocity() > secondLauncherMinVelocity()) {
-                telemetry.addData("launch start", "launch_speed_reached");
-                windmillFeeder.feed();
-            } else {
-                telemetry.addData("launch start", "launch_speed_not_reached");
-                windmillFeeder.stop();
-            }
+            blocker.setPosition(0.3);
         }
 
         telemetry.update();

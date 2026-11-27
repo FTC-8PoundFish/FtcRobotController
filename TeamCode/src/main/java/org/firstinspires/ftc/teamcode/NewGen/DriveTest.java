@@ -30,23 +30,19 @@
 package org.firstinspires.ftc.teamcode.NewGen;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
+import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
-import static org.firstinspires.ftc.config.FlowerConfig.flowerNudgePerSec;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherMinVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.nectarTargetVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherTargetVelocity;
-import static org.firstinspires.ftc.config.SecondConfig.secondLauncherMinVelocity;
-import static org.firstinspires.ftc.config.SecondConfig.secondLauncherTargetVelocity;
 
+import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.pedropathing.api.PoseFactory;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
@@ -54,13 +50,11 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-
-import org.firstinspires.ftc.config.DriveConfig;
-import org.firstinspires.ftc.config.LauncherConfig;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-
 import com.qualcomm.robotcore.hardware.Servo;
+
+import org.firstinspires.ftc.teamcode.Constants;
+import org.firstinspires.ftc.teamcode.RobotRocker;
+import org.firstinspires.ftc.teamcode.WindmillFeeder;
 
 /*
  * This file contains a minimal example of a Linear "OpMode". An OpMode is a 'program' that runs in either
@@ -80,30 +74,42 @@ import com.qualcomm.robotcore.hardware.Servo;
  * commented out for now. To bring it back, pass the alliance color (red = true/false)
  * into TagAimer.
  */
-@TeleOp(name = "turretTest", group = "OpMode")
-public class turretTest extends OpMode {
+@TeleOp(name = "DriveTest - NewGen", group = "OpMode")
+public class DriveTest extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
-    private DcMotorEx pollenlauncher = null;
-    private DcMotorEx nectarLauncher = null;
-    private CRServo Windmill = null;
-    private CRServo Windmill2 = null;
-    private CRServo Windmill3 = null;
-    private CRServo Windmill4 = null;
-    private Servo Turret = null;
+    private DcMotorEx launcher = null;
+    private DcMotor neoWindmill = null;
     private DcMotor intake = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
     double flowerPos;
-    private final RobotRocker rocker = new RobotRocker();
+    protected final PoseFactory p = PoseFactory.degrees();
+    // Where turn() aims. square toggles it between these two.
+    private final Pose hiveA = p.of(82,82,0);
+    private final Pose hiveB = p.of(0,0,0);
+    private Pose Hive = hiveA;
+    // For detecting a new square press (down this loop, up last loop).
+    private boolean squareWasDown = false;
+    // True from a circle press until turn() finishes (or it's cancelled).
+    private boolean turningToHive = false;
+    // For detecting a new circle press (down this loop, up last loop).
+    private boolean circleWasDown = false;
+    // For detecting a new y press (down this loop, up last loop).
+    private boolean yWasDown = false;
+
     private double lastLoopTime = -1;
+    // When the current turn started; it gives up after TURN_TIMEOUT_MS.
+    private long turnStartedAt;
+    private static final long TURN_TIMEOUT_MS = 3_000;
+    private final RobotRocker rocker = new RobotRocker();
+    private CRServo leftIntakeServo = null;
+    private CRServo rightIntakeServo = null;
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
     boolean stopIntake = false;
-    int idleSpeed = 0;
     private long timeNow;
     // When right_bumper started being held, or -1 when it isn't held.
     private long rightBumperHeldSince = -1;
-    int gap = launcherTargetVelocity-launcherMinVelocity();
 
     // Stick values smaller than this are treated as 0, so a stick that doesn't rest
     // exactly at center won't creep the robot.
@@ -111,36 +117,22 @@ public class turretTest extends OpMode {
     // True after left_trigger turns the intake on, until right_trigger is used.
     private boolean intakeLatchedOn = false;
 
-    private GoBildaPinpointDriver odo;
-
-    private WindmillFeeder windmillFeeder;
-    private Follower follower;
-
-    // From DriveTest: Limelight and turn() (rotate in place toward Hive, then center a tag).
     private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
     private Limelight3A limelight;
-    protected final PoseFactory p = PoseFactory.degrees();
-    // Where turn() aims. square toggles it between these two.
-    private final Pose hiveA = p.of(82,82,0);
-    private final Pose hiveB = p.of(56,82,0);
-    private Pose Hive = hiveA;
-    // For detecting a new square / circle press (down this loop, up last loop).
-    private boolean squareWasDown = false;
-    private boolean circleWasDown = false;
-    // True from a circle press until turn() finishes (or it's cancelled).
-    private boolean turningToHive = false;
-    // When the current turn started; it gives up after TURN_TIMEOUT_MS.
-    private long turnStartedAt;
-    private static final long TURN_TIMEOUT_MS = 3_000;
-    // Flip the sign of TURN_KP if the robot turns away from the Hive / tag.
+
+    // turn(): proportional rotate-in-place toward Hive. Flip the sign of TURN_KP if the robot
+    // turns away from the Hive.
     private static final double TURN_KP = 0.02;          // turn power per degree of error
     private static final double TURN_MAX_POWER = 0.4;
     private static final double TURN_TOLERANCE_DEG = 1.0;
-    // Heading (radians) that faces Hive; set this before calling turn().
+    // Heading (radians) that faces Hive, worked out when circle is pressed.
     private double hiveHeading;
-    // Set once the Limelight sees a tag during a turn; from then on turn() aims with the
-    // camera instead of odometry.
+    // Set once the Limelight sees a tag during this circle press; from then on turn() aims
+    // with the camera instead of odometry.
     private boolean tagSeenWhileTurning = false;
+
+    private WindmillFeeder windmillFeeder;
+    private Follower follower;
 
 
     @Override
@@ -153,19 +145,15 @@ public class turretTest extends OpMode {
         // Initialize the hardware variables. Note that the strings used here as parameters
         // to 'get' must correspond to the names assigned during the robot configuration
         // step (using the FTC Robot Controller app on the phone).
-        frontRight = hardwareMap.get(DcMotor.class, "frontRight");
-        frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");
-        backRight = hardwareMap.get(DcMotor.class, "backRight");
-        backLeft = hardwareMap.get(DcMotor.class, "backLeft");
+        frontRight = hardwareMap.get(DcMotor.class, "rightFront");
+        frontLeft = hardwareMap.get(DcMotor.class, "leftFront");
+        backRight = hardwareMap.get(DcMotor.class, "rightBack");
+        backLeft = hardwareMap.get(DcMotor.class, "leftBack");
         intake = hardwareMap.get(DcMotor.class, "intake");
-        odo = hardwareMap.get(GoBildaPinpointDriver.class, "odo");
-        pollenlauncher = hardwareMap.get(DcMotorEx.class, "pollenFlywheel");
-        nectarLauncher = hardwareMap.get(DcMotorEx.class, "launcher2");
-        Windmill = hardwareMap.get(CRServo.class, "pollenServo1");
-        Windmill2 = hardwareMap.get(CRServo.class, "pollenServo2");
-        Windmill3 = hardwareMap.get(CRServo.class, "nectarServo1");
-        Windmill4 = hardwareMap.get(CRServo.class, "nectarServo2");
-
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
+        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
+        leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         intake.setZeroPowerBehavior(BRAKE);
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -174,26 +162,22 @@ public class turretTest extends OpMode {
         // Read flowerHome() here rather than at construction so a dashboard change applies
         // the next time this OpMode is initialized.
         flowerPos = flowerHome();
-        telemetry.addData(
-                "Speed",
-                "target (%d), min (%d) flower_left (%f), flower_right (%f) target(%f)",
-                secondLauncherTargetVelocity(),
-                secondLauncherMinVelocity(),
-                leftflowerIntakeServo.getPosition(),
-                rightFlowerIntakeServo.getPosition(),
-                flowerPos);
-        telemetry.update();
         rightFlowerIntakeServo.setPosition(flowerPos);
         leftflowerIntakeServo.setPosition(flowerPos);
         follower = Constants.create(hardwareMap);
 
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        frontRight.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         backRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
+        leftIntakeServo.setPower(0);
 
-        windmillFeeder = new WindmillFeeder(Windmill3, Windmill2);
-        windmillFeeder.stop();
+        rightIntakeServo.setPower(0);
+        neoWindmill.setPower(0);
+        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
+        windmillFeeder = new WindmillFeeder(neoWindmill);
 //        tagAimer = new TagAimer(hardwareMap, telemetry, red);
 
         /*
@@ -201,10 +185,10 @@ public class turretTest extends OpMode {
          * slow down much faster when it is coasting. This creates a much more controllable
          * drivetrain. As the robot stops much quicker.
          */
-        frontRight.setZeroPowerBehavior(BRAKE);
-        frontLeft.setZeroPowerBehavior(BRAKE);
-        backLeft.setZeroPowerBehavior(BRAKE);
-        backRight.setZeroPowerBehavior(BRAKE);
+        frontRight.setZeroPowerBehavior(FLOAT);
+        frontLeft.setZeroPowerBehavior(FLOAT);
+        backLeft.setZeroPowerBehavior(FLOAT);
+        backRight.setZeroPowerBehavior(FLOAT);
         intake.setZeroPowerBehavior(BRAKE);
 
 
@@ -212,17 +196,18 @@ public class turretTest extends OpMode {
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
 
-        pollenlauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        pollenlauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        nectarLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        nectarLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        pollenlauncher.setDirection(DcMotorSimple.Direction.REVERSE);
-
-        // Limelight, same setup as DriveTest / AutoShootBASE.
+        // Limelight, same setup as AutoShootBASE. turn() stops as soon as it sees any tag.
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.start();
+
+        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        follower.setPose(cornerPose);
+
     }
 
     @Override
@@ -231,60 +216,72 @@ public class turretTest extends OpMode {
         double strafe = deadband(gamepad1.left_stick_x);
         double turn = deadband(gamepad1.right_stick_x);
         follower.update();
-        // Holding y with both sticks centered rocks the robot forward and back (see
-        // RobotRocker). Any stick input takes over, so normal driving always wins.
-        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
-                && deadband(gamepad1.right_stick_y) == 0;
-        boolean rocking = gamepad1.y && sticksCentered;
-        double rock = rocker.drive(rocking);
-
+        Pose robotPose = follower.pose(); // returns a Pose object
+        telemetry.addData("Robot X", robotPose.x());
+        telemetry.addData("Robot Y", robotPose.y());
+        telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
+        telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
+        telemetry.addData("Follower Mode", follower.mode());
+        telemetry.update();
         double[] speeds = {
                 (drive + strafe + turn),
                 (drive - strafe - turn),
                 (drive - strafe + turn),
                 (drive + strafe - turn)
         };
-        Pose robotPose = follower.pose(); // returns a Pose object
-        telemetry.addData("Robot X", robotPose.x());
-        telemetry.addData("Robot Y", robotPose.y());
-        telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
+        if (gamepad1.dpad_left) {
+            Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
+            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+            follower.setPose(cornerPose); // overrides our pose
+        }
+        follower.update();
+        // Panic stop: while dpad_right is held, everything is stopped and the rest of loop()
+        // is skipped, so nothing can start again until it's released.
+        if (gamepad1.dpad_right) {
+            panicStop();
+            return;
+        }
+
+
+
+        // Holding y with both sticks centered rocks the robot forward and back (see
+        // RobotRocker). Any stick input takes over, so normal driving always wins.
+        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
+                && deadband(gamepad1.right_stick_y) == 0;
+        boolean rocking = gamepad1.y && sticksCentered;
+        double rock = rocker.drive(rocking);
+        if (rocking) {
+            drive = rock;
+        }
         launch();
         if (gamepad1.right_trigger_pressed){
             intake.setPower(-1);
-            Windmill.setPower(-1);
-            Windmill4.setPower(-1);
+            leftIntakeServo.setPower(-1);
+            rightIntakeServo.setPower(1);
             stopIntake = true;
         }
         if (stopIntake&&!gamepad1.right_trigger_pressed){
+            leftIntakeServo.setPower(0);
+            rightIntakeServo.setPower(0);
             intake.setPower(0);
-            Windmill.setPower(0);
-            Windmill4.setPower(0);
         }
         if (gamepad1.left_trigger_pressed){
             stopIntake = false;
             intake.setPower(1);
-            Windmill.setPower(1);
-            Windmill4.setPower(1);
+            leftIntakeServo.setPower(1);
+            rightIntakeServo.setPower(-1);
             intakeLatchedOn = true;
         }
         if (gamepad1.right_trigger_pressed) {
             intakeLatchedOn = false;
-
         }
-        // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side).
-        // Holding dpad_left / dpad_right moves it slowly and continuously.
-        double now = getRuntime();
-        double dt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
-        lastLoopTime = now;
-        if (gamepad1.dpad_down || gamepad1.dpad_up || gamepad1.dpad_left || gamepad1.dpad_right || gamepad1.x) {
+        // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side),
+        // x = nectar block. (dpad_right is the panic stop.)
+        if (gamepad1.dpad_down || gamepad1.dpad_up || gamepad1.x) {
             if (gamepad1.dpad_down){
                 flowerPos = flowerHome() + flower90Deg();
             } else if (gamepad1.dpad_up){
                 flowerPos = flowerHome();
-            } else if (gamepad1.dpad_left){
-                flowerPos = flowerPos + flowerNudgePerSec() * dt;
-            } else if (gamepad1.dpad_right){
-                flowerPos = flowerPos - flowerNudgePerSec() * dt;
             } else if (gamepad1.x) {
                 flowerPos = flowerHome() + flowerNectarBlock();
             }
@@ -321,6 +318,11 @@ public class turretTest extends OpMode {
         // own. Pressing circle again, moving a stick, or TURN_TIMEOUT_MS cancels it.
         boolean circlePressed = gamepad1.circle && !circleWasDown;
         circleWasDown = gamepad1.circle;
+        boolean yPressed = gamepad1.y && !yWasDown;
+        yWasDown = gamepad1.y;
+        double now = getRuntime();
+        double dt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
+        lastLoopTime = now;
         if (circlePressed) {
             if (turningToHive) {
                 turningToHive = false;
@@ -341,44 +343,23 @@ public class turretTest extends OpMode {
             turningToHive = false;
             telemetry.addData("Turn", "timed out");
         }
-
         if (turningToHive) {
-            turn();  // drives the wheels itself; sets turningToHive = false once it's done
-        } else {
-            // apply the calculated values to the motors.
-            frontLeft.setPower(speeds[0]);
-            frontRight.setPower(speeds[1]);
-            backLeft.setPower(speeds[2]);
-            backRight.setPower(speeds[3]);
+            turn();  // sets turningToHive = false once it's done
+            return;
         }
+
+        // apply the calculated values to the motors.
+        frontLeft.setPower(speeds[0]);
+        frontRight.setPower(speeds[1]);
+        backLeft.setPower(speeds[2]);
+        backRight.setPower(speeds[3]);
 //        telemetry.addData(
 //                "Speed",
 //                "target (%d), min (%d) flower (%f)",
 //                launcherTargetVelocity(),
 //                launcherMinVelocity(),
 //                rightFlowerIntakeServo.getPosition());
-        // Shows why the y rock is or isn't running.
-
-        odo.update();
-        Pose2D position = odo.getPosition();
-        telemetry.addData(
-                "Odo",
-                "x (%f): y (%f) left (%f) right (%f)",
-                position.getX(DistanceUnit.INCH),
-                position.getY(DistanceUnit.INCH),
-                leftflowerIntakeServo.getPosition(),
-                rightFlowerIntakeServo.getPosition()
-        );
-        // Raw dashboard field vs. what the code actually uses (they differ only if the
-        // field is 0 and the default kicks in).
-        telemetry.update();
-        if (gamepad1.dpad_right) {
-            Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
-            follower.setPose(cornerPose); // overrides our pose
-        }
     }
-
 
     @Override
     public void stop() {
@@ -386,11 +367,15 @@ public class turretTest extends OpMode {
     }
 
 
+//    @Override
+//    public void stop() {
+//        tagAimer.stop();
+//    }
 
     private static double deadband(double value) {
         return Math.abs(value) < STICK_DEADBAND ? 0 : value;
     }
-    //    private Path turn(int x, int y, int z) {
+//    private Path turn(int x, int y, int z) {
 //        final PoseFactory p = PoseFactory.degrees();
 //        int X = x-82;
 //        int Y = y-82;
@@ -407,17 +392,15 @@ public class turretTest extends OpMode {
         frontRight.setPower(0);
         backLeft.setPower(0);
         backRight.setPower(0);
-        // This robot has two launchers and no intake CR servos; the windmills that run with
-        // the intake (Windmill, Windmill4) are stopped instead.
-        pollenlauncher.setVelocity(0);
-        nectarLauncher.setVelocity(0);
+        launcher.setVelocity(0);
         intake.setPower(0);
-        Windmill.setPower(0);
-        Windmill4.setPower(0);
+        leftIntakeServo.setPower(0);
+        rightIntakeServo.setPower(0);
         windmillFeeder.stop();
         intakeLatchedOn = false;
         stopIntake = false;
         rightBumperHeldSince = -1;
+        turningToHive = false;
         telemetry.addData("PANIC STOP", "release dpad_right to drive again");
         telemetry.update();
     }
@@ -465,10 +448,6 @@ public class turretTest extends OpMode {
             turningToHive = false;  // done
         }
     }
-
-    // Horizontal angle (tx, degrees) from the camera's center to the visible AprilTag closest
-    // to center, or null if no tag is visible. Picking the closest one keeps the aim from
-    // jumping between tags when several are in view.
     private Double tagTx() {
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid()) {
@@ -484,10 +463,9 @@ public class turretTest extends OpMode {
         return best;
     }
 
-
     void launch() {
         /*
-         * Calling gamepad1.right_bumper returns a boolean which will be true if the bumper is
+         * Calling gamepad1.right_bumper returns a boolean whicfh will be true if the bumper is
          * held down, and false if it is not. Notably, this will continue to be true for every
          * cycle of our code that the driver holds down that bumper.
          * The first step of our launch() function is checking to see if the user is currently
@@ -498,14 +476,10 @@ public class turretTest extends OpMode {
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
             }
-            pollenlauncher.setVelocity(launcherTargetVelocity());
-            nectarLauncher.setVelocity(launcherTargetVelocity());
-            telemetry.addData("pollenLauncher", "launcher get speed %f", pollenlauncher.getVelocity());
-            telemetry.addData("nectarLAUNCHER", "launcher get speed %f", nectarLauncher.getVelocity());
+            launcher.setVelocity(launcherTargetVelocity());
         } else {
             rightBumperHeldSince = -1;
-            pollenlauncher.setVelocity(idleSpeed);
-            nectarLauncher.setVelocity(idleSpeed);
+            launcher.setVelocity(500);
         }
         // No telemetry.update() here: loop() calls it once at the end. Calling it here too
         // cleared everything added before it and could drop lines from the log.
@@ -522,9 +496,7 @@ public class turretTest extends OpMode {
         boolean heldLongEnough = rightBumperHeldSince >= 0
                 && System.currentTimeMillis() - rightBumperHeldSince > 5_000;
         if (gamepad1.right_bumper
-                && (pollenlauncher.getVelocity() > launcherMinVelocity() || heldLongEnough)
-                &&(nectarLauncher.getVelocity()>nectarTargetVelocity-gap)) {
-            Windmill.setPower(1);
+                && (launcher.getVelocity() > launcherMinVelocity() || heldLongEnough)) {
             windmillFeeder.feed();
         } else {
             if (gamepad1.left_bumper) {

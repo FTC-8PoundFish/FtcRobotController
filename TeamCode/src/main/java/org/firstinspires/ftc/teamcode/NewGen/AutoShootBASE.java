@@ -12,7 +12,6 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
-import static org.firstinspires.ftc.config.LauncherConfig.nectarTargetVelocity;
 import static org.firstinspires.ftc.config.SecondConfig.EARLY_TAG_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_DOWN_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_Y;
@@ -23,7 +22,6 @@ import static org.firstinspires.ftc.config.SecondConfig.SECOND_PARK_RESERVE_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_SHOOT;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_SHOOT_TIME;
 import static org.firstinspires.ftc.config.SecondConfig.SHOOT_TIME;
-import static org.firstinspires.ftc.config.SecondConfig.secondLauncherGap;
 import static org.firstinspires.ftc.config.SecondConfig.secondLauncherMinVelocity;
 import static org.firstinspires.ftc.config.SecondConfig.secondLauncherTargetVelocity;
 
@@ -47,6 +45,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
+import org.firstinspires.ftc.teamcode.WindmillFeeder;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -77,33 +76,17 @@ public abstract class AutoShootBASE extends OpMode {
 
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
-    // Second launcher ("launcher2"), same as Driving's nectarLauncher. Spins at
-    // LauncherConfig.nectarTargetVelocity whenever the main launcher is on.
-    private DcMotorEx nectarLauncher = null;
+    private CRServo leftIntakeServo = null;
+    private CRServo rightIntakeServo = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
+    private DcMotor neoWindmill = null;
     double intakePower;
 
     private GoBildaPinpointDriver odo;
 
-    // Windmill CR servos, same as NewGen Driving:
-    //   Windmill  ("pollenServo1") and Windmill4 ("nectarServo2") run with the intake, and
-    //   Windmill also runs while feeding.
-    //   Windmill2 ("pollenServo2") and Windmill3 ("nectarServo1") feed the launchers
-    //   (windmillFeeder).
-    private CRServo Windmill = null;
-    private CRServo Windmill2 = null;
-    private CRServo Windmill3 = null;
-    private CRServo Windmill4 = null;
     private WindmillFeeder windmillFeeder;
-
-    // Intake motor plus the two windmills that run with it, as in Driving.
-    private void setIntake(double power) {
-        intake.setPower(power);
-        Windmill.setPower(power);
-        Windmill4.setPower(power);
-    }
 
     public static int Launcher_Velocity = 0;
 
@@ -173,7 +156,6 @@ public abstract class AutoShootBASE extends OpMode {
         return sequential(
                 instant(() -> {
                     launcher.setVelocity(secondLauncherTargetVelocity());
-                    nectarLauncher.setVelocity(nectarTargetVelocity);
                     launching = true;  // loop() feeds the windmill while this is true
                 }),
                 // Built when reached, so dashboard changes and the time left on the clock apply.
@@ -185,7 +167,6 @@ public abstract class AutoShootBASE extends OpMode {
                 instant(() -> {
                     launching = false;
                     launcher.setVelocity(0);
-                    nectarLauncher.setVelocity(0);
                     windmillFeeder.stop();
                 }));
     }
@@ -196,7 +177,9 @@ public abstract class AutoShootBASE extends OpMode {
                 instant(() -> {
                     autoStage = "going to flower";
                     // Intake on, same as left_trigger in DriveTest.
-                    setIntake(1);
+                    intake.setPower(1);
+                    leftIntakeServo.setPower(1);
+                    rightIntakeServo.setPower(-1);
                 }),
                 follow(follower, toFlower()),
                 instant(() -> {
@@ -320,7 +303,9 @@ public abstract class AutoShootBASE extends OpMode {
                 }),
                 lazy(() -> newTagId >= 0 ? shootThenContinue : noTagPark),
                 instant(() -> {
-                    setIntake(0);
+                    intake.setPower(0);
+                    leftIntakeServo.setPower(0);
+                    rightIntakeServo.setPower(0);
                     autoStage = "parked";
                 })
         );
@@ -356,17 +341,19 @@ public abstract class AutoShootBASE extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
         follower.update();
-        Windmill = hardwareMap.get(CRServo.class, "pollenServo1");
-        Windmill2 = hardwareMap.get(CRServo.class, "pollenServo2");
-        Windmill3 = hardwareMap.get(CRServo.class, "nectarServo1");
-        Windmill4 = hardwareMap.get(CRServo.class, "nectarServo2");
-        Windmill.setPower(0);
-        Windmill4.setPower(0);
-        windmillFeeder = new WindmillFeeder(Windmill3, Windmill2);
-        windmillFeeder.stop();
-        // Intake and flower setup, same hardware names as NewGen Driving.
+        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
+        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
+        neoWindmill.setPower(0);
+        windmillFeeder = new WindmillFeeder(neoWindmill);
+        // Intake and flower setup, copied from DriveTest.
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
+        leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
+        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
+        leftIntakeServo.setPower(0);
+        rightIntakeServo.setPower(0);
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
@@ -382,13 +369,10 @@ public abstract class AutoShootBASE extends OpMode {
 
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "pollenFlywheel");
+        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        nectarLauncher = hardwareMap.get(DcMotorEx.class, "launcher2");
-        nectarLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        nectarLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        limelight =hardwareMap.get(Limelight3A.class, "limelight");
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.start();
@@ -423,7 +407,6 @@ public abstract class AutoShootBASE extends OpMode {
     @Override
     public void init_loop() {
         updateTags();
-
         telemetry.addData("Tags already visible", knownTagIds);
         telemetry.update();
     }
@@ -437,8 +420,9 @@ public abstract class AutoShootBASE extends OpMode {
     @Override
     public void loop() {
         launcher.setVelocity(secondLauncherTargetVelocity());
-        nectarLauncher.setVelocity(nectarTargetVelocity);
-        setIntake(1);
+        intake.setPower(1);
+        rightIntakeServo.setPower(1);
+        leftIntakeServo.setPower(1);
 
         follower.update();
         updateTags();
@@ -456,12 +440,8 @@ public abstract class AutoShootBASE extends OpMode {
                 : "none");
 
         if (launching) {
-            // Same check as Driving: pollen launcher up to speed, and the nectar launcher
-            // within the same gap of nectarTargetVelocity.
-            if (launcher.getVelocity() > secondLauncherMinVelocity()
-                    && nectarLauncher.getVelocity() > nectarTargetVelocity - secondLauncherGap()) {
+            if (launcher.getVelocity() > secondLauncherMinVelocity()) {
                 telemetry.addData("launch start", "launch_speed_reached");
-                Windmill.setPower(1);
                 windmillFeeder.feed();
             } else {
                 telemetry.addData("launch start", "launch_speed_not_reached");
