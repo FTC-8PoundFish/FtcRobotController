@@ -67,6 +67,8 @@ public class noTurret extends OpMode {
     private DcMotorEx launcher = null;
     private DcMotor neoWindmill = null;
     private long rightBumperHeldSince = -1;
+    // Windmill power just before R1 was pressed, restored on release (see launch()).
+    private double windmillBeforeShot = 0;
     private static final double TURRET_MANUAL_PER_SEC = 0.09;
     // Longest loop time counted toward one step, so a slow loop can't turn into a jump.
     private static final double TURRET_MAX_STEP_DT = 0.05;
@@ -74,6 +76,16 @@ public class noTurret extends OpMode {
     private Servo blocker = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
     double flowerPos;
+    // Last flower button action and when it happened, for telemetry.
+    private String lastFlowerAction = "none";
+    private double lastFlowerActionTime = -1;
+    // Holding dpad_up/down this long (seconds) switches from a click to a slow move.
+    private static final double FLOWER_LONG_PRESS_SEC = 0.4;
+    // Slow flower speed while long-pressed: servo position change per second.
+    private static final double FLOWER_MANUAL_PER_SEC = 0.1;
+    private double flowerPressedSince = -1;   // runtime when the press started, -1 = not pressed
+    private boolean flowerPressedDown = false; // true = dpad_down press, false = dpad_up
+    private double loopDt = 0;
 
     private static final double turretHome = 0.25;
     double turretPos = turretHome;
@@ -155,6 +167,11 @@ public class noTurret extends OpMode {
 
     @Override
     public void loop() {
+        // Time since the last loop, used by the slow manual turret and flower moves.
+        double now = getRuntime();
+        loopDt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
+        lastLoopTime = now;
+
         updatePose();
         handleTurret();
         handleDrive();
@@ -188,12 +205,9 @@ public class noTurret extends OpMode {
     private void handleTurret() {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
-        double now = getRuntime();
-        double dt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
-        lastLoopTime = now;
         if (turretUp != turretDown) {  // ignore both held at once
             // Move a little each loop: TURRET_MANUAL_PER_SEC times the loop time (capped).
-            double step = TURRET_MANUAL_PER_SEC * Math.min(dt, TURRET_MAX_STEP_DT);
+            double step = TURRET_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
             setTurret(turretUp ? turretPos + step : turretPos - step);
         }
         telemetry.addData("PosNow", turret.getPosition());
@@ -247,7 +261,7 @@ public class noTurret extends OpMode {
         }
         if (stopIntake && !gamepad1.right_trigger_pressed) {
             intake.setPower(0);
-            setWindmillUnlessShooting(windmillSpeed);
+            setWindmillUnlessShooting(0);
         }
         if (gamepad1.left_trigger_pressed) {
             stopIntake = false;
@@ -265,16 +279,49 @@ public class noTurret extends OpMode {
     }
 
     // Flower: dpad_down = home + 90 degrees, dpad_up = home.
+    //   Short click (released before FLOWER_LONG_PRESS_SEC): jump to the position on release.
+    //   Long press: after FLOWER_LONG_PRESS_SEC, move slowly while held (dpad_down toward
+    //   home + 90, dpad_up toward home) and stop where it is when released.
     private void handleFlower() {
-        if (gamepad1.dpad_down) {
-            flowerPos = flowerHome() + flower90Deg();
-        } else if (gamepad1.dpad_up) {
-            flowerPos = flowerHome();
-        } else {
-            return;
+        boolean down = gamepad1.dpad_down;
+        boolean up = gamepad1.dpad_up;
+        boolean pressed = down != up;  // ignore both held at once
+        double now = getRuntime();
+
+        if (pressed) {
+            if (flowerPressedSince < 0) {
+                flowerPressedSince = now;
+                flowerPressedDown = down;
+            }
+            if (now - flowerPressedSince >= FLOWER_LONG_PRESS_SEC) {
+                // Long press: slow move. dpad_down goes the direction of flower90Deg().
+                double dir = Math.signum(flower90Deg());
+                if (dir == 0) dir = 1;
+                double step = FLOWER_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
+                setFlower(flowerPos + (flowerPressedDown ? dir : -dir) * step);
+                lastFlowerAction = flowerPressedDown ? "dpad_down held: moving" : "dpad_up held: moving";
+                lastFlowerActionTime = now;
+            }
+        } else if (flowerPressedSince >= 0) {
+            // Button released.
+            if (now - flowerPressedSince < FLOWER_LONG_PRESS_SEC) {
+                // Short click: old behavior.
+                if (flowerPressedDown) {
+                    setFlower(flowerHome() + flower90Deg());
+                    lastFlowerAction = "dpad_down click: home + 90";
+                } else {
+                    setFlower(flowerHome());
+                    lastFlowerAction = "dpad_up click: home";
+                }
+            } else {
+                lastFlowerAction = "long press released: stopped";
+            }
+            lastFlowerActionTime = now;
+            flowerPressedSince = -1;
         }
-        flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
-        flowerIntakeServo.setPosition(flowerPos);
+        // Shown every loop so the last action stays on screen after the button is released.
+        telemetry.addData("Flower", "%s, pos %.3f (%.1fs ago)", lastFlowerAction, flowerPos,
+                lastFlowerActionTime < 0 ? 0 : getRuntime() - lastFlowerActionTime);
     }
 
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
@@ -286,6 +333,8 @@ public class noTurret extends OpMode {
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
                 launcher.setVelocity(TurretVelocity);
+                // Remember the windmill power so it can be restored when R1 is released.
+                windmillBeforeShot = neoWindmill.getPower();
             }
             // Open the blocker when ANY of these is true:
             //   1. launcher speed is within TurretGap of TurretVelocity
@@ -301,11 +350,25 @@ public class noTurret extends OpMode {
                 neoWindmill.setPower(1);
             }
         } else {
+            if (rightBumperHeldSince >= 0) {
+                // R1 just released: windmill back to windmillSpeed if the intake is running,
+                // otherwise back to whatever it was before R1 was pressed. Done once, so
+                // the intake controls are free to change it afterwards.
+                if (intake.getPower() != 0) {
+                    neoWindmill.setPower(windmillSpeed);
+                } else {
+                    neoWindmill.setPower(windmillBeforeShot);
+                }
+            }
             rightBumperHeldSince = -1;
             launcher.setVelocity(0);
             blocker.setPosition(BlockerBase);
-            neoWindmill.setPower(windmillSpeed);
         }
+    }
+
+    private void setFlower(double pos) {
+        flowerPos = Math.max(0.0, Math.min(1.0, pos));
+        flowerIntakeServo.setPosition(flowerPos);
     }
 
     private void setTurret(double pos) {
