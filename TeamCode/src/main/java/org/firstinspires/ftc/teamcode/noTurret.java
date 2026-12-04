@@ -50,7 +50,6 @@ import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
 import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
 import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
 
 
@@ -84,8 +83,6 @@ public class noTurret extends OpMode {
     private Servo turret = null;
     boolean stopIntake = false;
     private static final double STICK_DEADBAND = 0.05;
-    // True after left_trigger turns the intake on, until right_trigger is used.
-    private boolean intakeLatchedOn = false;
     private double lastLoopTime = -1;
 
 
@@ -221,10 +218,6 @@ public class noTurret extends OpMode {
             stopIntake = false;
             intake.setPower(1);
             neoWindmill.setPower(windmillSpeed);
-            intakeLatchedOn = true;
-        }
-        if (gamepad1.right_trigger_pressed) {
-            intakeLatchedOn = false;
         }
         // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side).
         if (gamepad1.dpad_down || gamepad1.dpad_up) {
@@ -286,18 +279,22 @@ public class noTurret extends OpMode {
         }
         if (gamepad1.right_bumper) {
             launcher.setVelocity(TurretVelocity);
-            if (Math.abs(launcher.getVelocity()) > (Math.abs(TurretVelocity) - Math.abs(TurretGap)) || rightBumperHeldSince - System.currentTimeMillis() > MaxBlockerWaitTime) {
+            // Open the blocker when ANY of these is true:
+            //   1. launcher speed is within TurretGap of TurretVelocity
+            //   2. R1 has been held for at least MaxBlockerWaitTime ms
+            //   3. X is pressed (manual override)
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+                    <= Math.abs(TurretGap);
+            boolean waitedLongEnough = System.currentTimeMillis() - rightBumperHeldSince
+                    >= MaxBlockerWaitTime;
+            if (atSpeed || waitedLongEnough || gamepad1.x) {
                 telemetry.addLine("Blocker Opening");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
             }
         } else {
-            if (!gamepad1.dpad_left) {
-                blocker.setPosition(BlockerBase);
-            }
-//                if (thisIsSoWeDontGetAPenalty) {
-            neoWindmill.setPower(0.6);
-//                }
+            blocker.setPosition(BlockerBase);
+            neoWindmill.setPower(windmillSpeed);
         }
     }
 
