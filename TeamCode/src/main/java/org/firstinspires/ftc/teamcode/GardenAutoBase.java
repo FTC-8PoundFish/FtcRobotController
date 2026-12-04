@@ -36,6 +36,7 @@ import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
 import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
+import static org.firstinspires.ftc.config.TurretConfig.*;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -66,10 +67,7 @@ public abstract class GardenAutoBase extends OpMode {
 
     protected DcMotorEx launcher = null;
     private DcMotor intake = null;
-    private CRServo leftIntakeServo = null;
-    private CRServo rightIntakeServo = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
-    private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
     // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
     protected Servo blocker = null;
@@ -149,26 +147,16 @@ public abstract class GardenAutoBase extends OpMode {
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
         // Flower setup, copied from DriveTest; start at the base (home) position.
-        rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
-        rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
-        rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(0.165);
+        blocker.setPosition(BlockerBase);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
-        leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
-        rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
-        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
-        leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
-        leftIntakeServo.setPower(0);
-        rightIntakeServo.setPower(0);
     }
 
     @Override
@@ -190,9 +178,7 @@ public abstract class GardenAutoBase extends OpMode {
     @Override
     public void loop() {
         intake.setPower(1);
-        leftIntakeServo.setPower(1);
-        rightIntakeServo.setPower(1);
-        neoWindmill.setPower(1);
+        neoWindmill.setPower(0.4);
 
         follower.update();
         Scheduler.execute();
@@ -215,7 +201,7 @@ public abstract class GardenAutoBase extends OpMode {
             launcher.setPower(0);
             if (!launch_Done) {
                 launch_Done = true;
-                blocker.setPosition(0);
+                blocker.setPosition(BlockerBase);
                 phase = "driving to garden approach";
                 schedule(follow(follower, toGardenAproach()));
             }
@@ -235,7 +221,7 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            blocker.setPosition(0.3);
+            blocker.setPosition(BlockerOpen);
             intakePower += 0.5;
         }
         telemetry.update();

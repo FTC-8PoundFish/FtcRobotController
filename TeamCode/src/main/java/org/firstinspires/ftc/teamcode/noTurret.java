@@ -51,6 +51,7 @@ import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
 import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
+import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
 
 
 
@@ -87,7 +88,7 @@ public class noTurret extends OpMode {
     private boolean flowerPressedDown = false; // true = dpad_down press, false = dpad_up
     private double loopDt = 0;
 
-    private static final double turretHome = 0.25;
+    private static final double turretHome = TurretBase;
     double turretPos = turretHome;
 
     private final RobotRocker rocker = new RobotRocker();
@@ -131,7 +132,11 @@ public class noTurret extends OpMode {
         // the next time this OpMode is initialized.
         flowerPos = flowerHome();
 
-       flowerIntakeServo.setPosition(flowerPos);
+        flowerIntakeServo.setPosition(flowerPos);
+        // Debug: confirm the flower servo was found and got its starting position.
+        telemetry.addData("Flower init", "home %.3f, +90 %.3f, getPosition %.3f, port %d, %s",
+                flowerHome(), flower90Deg(), flowerIntakeServo.getPosition(),
+                flowerIntakeServo.getPortNumber(), flowerIntakeServo.getConnectionInfo());
         follower = Constants.create(hardwareMap);
 
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -188,12 +193,6 @@ public class noTurret extends OpMode {
     // Odometry: update the follower, show the pose, and let A reset the pose to the corner.
     private void updatePose() {
         follower.update();
-        if (gamepad1.a) {
-            Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
-            follower.setPose(cornerPose); // overrides our pose
-            follower.update();
-        }
         Pose robotPose = follower.pose();
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());
@@ -205,10 +204,11 @@ public class noTurret extends OpMode {
     private void handleTurret() {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
-        if (turretUp != turretDown) {  // ignore both held at once
-            // Move a little each loop: TURRET_MANUAL_PER_SEC times the loop time (capped).
-            double step = TURRET_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
-            setTurret(turretUp ? turretPos + step : turretPos - step);
+        if (turretUp && !turretDown && turretPos<0.5){
+            turretPos += 0.15;
+        }
+        if (!turretUp && turretDown && turretPos>0.25){
+            turretPos -= 0.15;
         }
         telemetry.addData("PosNow", turret.getPosition());
     }
@@ -308,10 +308,10 @@ public class noTurret extends OpMode {
                 // Short click: old behavior.
                 if (flowerPressedDown) {
                     setFlower(flowerHome() + flower90Deg());
-                    lastFlowerAction = "dpad_down click: home + 90";
+                    lastFlowerAction = "dpad_down click: home + 90: " + (flowerHome() + flower90Deg());
                 } else {
                     setFlower(flowerHome());
-                    lastFlowerAction = "dpad_up click: home";
+                    lastFlowerAction = "dpad_up click: home: " + flowerHome();
                 }
             } else {
                 lastFlowerAction = "long press released: stopped";
@@ -322,6 +322,10 @@ public class noTurret extends OpMode {
         // Shown every loop so the last action stays on screen after the button is released.
         telemetry.addData("Flower", "%s, pos %.3f (%.1fs ago)", lastFlowerAction, flowerPos,
                 lastFlowerActionTime < 0 ? 0 : getRuntime() - lastFlowerActionTime);
+        // Debug: what the servo was last told, and whether the dpad presses are seen.
+        telemetry.addData("Flower debug", "getPosition %.3f, dpad_up %b, dpad_down %b, held %.2fs",
+                flowerIntakeServo.getPosition(), up, down,
+                flowerPressedSince < 0 ? 0 : now - flowerPressedSince);
     }
 
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;

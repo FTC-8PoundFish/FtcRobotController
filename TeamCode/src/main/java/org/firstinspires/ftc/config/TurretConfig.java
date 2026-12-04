@@ -13,7 +13,7 @@ import com.acmerobotics.dashboard.config.Config;
 public class TurretConfig {
     public static int TurretVelocity = 1435;
     public static double BlockerBase = 0.17;
-    public static double BlockerOpen = 0.35;
+    public static double BlockerOpen = 0.23;
     public static double TurretBase = 0.54;
     public static int TurretGap = 50;
     public static double windmillSpeed = 0.4;

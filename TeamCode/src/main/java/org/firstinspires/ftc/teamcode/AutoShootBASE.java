@@ -47,6 +47,7 @@ import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_DOWN_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_Y;
 import static org.firstinspires.ftc.config.SecondConfig.secondLauncherMinVelocity;
 import static org.firstinspires.ftc.config.SecondConfig.secondLauncherTargetVelocity;
+import static org.firstinspires.ftc.config.TurretConfig.*;
 
 /*
  * Shared code for AutoShootRED and AutoShootBLUE. The only difference between them is which
@@ -73,10 +74,7 @@ public abstract class AutoShootBASE extends OpMode {
 
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
-    private CRServo leftIntakeServo = null;
-    private CRServo rightIntakeServo = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
-    private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
     // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
     private Servo blocker = null;
@@ -165,7 +163,7 @@ public abstract class AutoShootBASE extends OpMode {
                 instant(() -> {
                     launching = false;
                     launcher.setVelocity(0);
-                    blocker.setPosition(0);
+                    blocker.setPosition(BlockerBase);
                 }));
     }
 
@@ -176,14 +174,11 @@ public abstract class AutoShootBASE extends OpMode {
                     autoStage = "going to flower";
                     // Intake on, same as left_trigger in DriveTest.
                     intake.setPower(1);
-                    leftIntakeServo.setPower(1);
-                    rightIntakeServo.setPower(-1);
                 }),
                 follow(follower, toFlower()),
                 instant(() -> {
                     // Flower down, same as dpad_down in DriveTest.
                     double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
-                    rightFlowerIntakeServo.setPosition(flowerDown);
                     leftflowerIntakeServo.setPosition(flowerDown);
                     autoStage = "lowering flower";
                 }),
@@ -193,7 +188,6 @@ public abstract class AutoShootBASE extends OpMode {
                 lazy(this::jiggle),
                 instant(() -> {
                     // Flower back up to home, same as dpad_up in DriveTest.
-                    rightFlowerIntakeServo.setPosition(flowerHome());
                     leftflowerIntakeServo.setPosition(flowerHome());
                 }));
     }
@@ -302,8 +296,6 @@ public abstract class AutoShootBASE extends OpMode {
                 lazy(() -> newTagId >= 0 ? shootThenContinue : noTagPark),
                 instant(() -> {
                     intake.setPower(0);
-                    leftIntakeServo.setPower(0);
-                    rightIntakeServo.setPower(0);
                     autoStage = "parked";
                 })
         );
@@ -345,29 +337,18 @@ public abstract class AutoShootBASE extends OpMode {
         // Intake and flower setup, copied from DriveTest.
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
-        leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
-        rightIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
-        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
-        leftIntakeServo.setDirection(DcMotorSimple.Direction.FORWARD);
-        leftIntakeServo.setPower(0);
-        rightIntakeServo.setPower(0);
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(0.165);
-        rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
+        blocker.setPosition(BlockerBase);
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
-        rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         telemetry.addData(
                 "Speed",
                 "target (%d), min (%d) flower_left (%f), flower_right (%f)",
                 secondLauncherTargetVelocity(),
                 secondLauncherMinVelocity(),
-                leftflowerIntakeServo.getPosition(),
-                rightFlowerIntakeServo.getPosition());
+                leftflowerIntakeServo.getPosition());
         telemetry.update();
 
-        rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -419,11 +400,9 @@ public abstract class AutoShootBASE extends OpMode {
 
     @Override
     public void loop() {
-        neoWindmill.setPower(1);
+        neoWindmill.setPower(0.4);
         launcher.setVelocity(secondLauncherTargetVelocity());
         intake.setPower(1);
-        rightIntakeServo.setPower(1);
-        leftIntakeServo.setPower(1);
 
         follower.update();
         updateTags();
@@ -441,7 +420,8 @@ public abstract class AutoShootBASE extends OpMode {
                 : "none");
 
         if (launching) {
-            blocker.setPosition(0.3);
+            blocker.setPosition(BlockerOpen);
+            neoWindmill.setPower(1);
         }
 
         telemetry.update();

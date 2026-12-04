@@ -35,6 +35,7 @@ import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherTargetVelocity;
+import static org.firstinspires.ftc.config.TurretConfig.*;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -74,7 +75,6 @@ public class AutoShoot3 extends OpMode {
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
-    private Servo rightFlowerIntakeServo = null;
     private Servo leftflowerIntakeServo = null;
     // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
     private Servo blocker = null;
@@ -130,15 +130,12 @@ public class AutoShoot3 extends OpMode {
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
         // Flower setup, copied from DriveTest; start at the base (home) position.
-        rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
-        rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
-        rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(0.165);
+
+        blocker.setPosition(BlockerBase);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -174,7 +171,7 @@ public class AutoShoot3 extends OpMode {
 
         leftIntakeServo.setPower(1);
         rightIntakeServo.setPower(1);
-        neoWindmill.setPower(0.6);
+        neoWindmill.setPower(1);
 
         follower.update();
         Scheduler.execute();
@@ -192,15 +189,15 @@ public class AutoShoot3 extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
 
         if (elapsed > 4_500) {
-            blocker.setPosition(0);
+            blocker.setPosition(BlockerBase);
             launcher.setVelocity(0);
             launcher.setPower(0);
             intake.setPower(1);
+            neoWindmill.setPower(windmillSpeed);
             if (!launch_Done) {
                 launch_Done = true;
                 phase = "driving to garden approach";
                 double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
-                rightFlowerIntakeServo.setPosition(flowerDown);
                 leftflowerIntakeServo.setPosition(flowerDown);
                 schedule(follow(follower, toFlower()));
             }
@@ -212,13 +209,14 @@ public class AutoShoot3 extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            blocker.setPosition(0.3);
+            if (launcher.getVelocity()>TurretVelocity-TurretGap) {
+                blocker.setPosition(BlockerOpen);
+            }
             intakePower += 0.5;
         }
         if (elapsed>8_000){
             if (!flower_Done){
                 flower_Done=true;
-                rightFlowerIntakeServo.setPosition(flowerHome());
                 leftflowerIntakeServo.setPosition(flowerHome());
                 schedule(follow(follower, secondShot()));
                 shot2 = true;
@@ -226,10 +224,12 @@ public class AutoShoot3 extends OpMode {
         }
         if (shot2){
             shot2=false;
-            launcher.setVelocity(launcherTargetVelocity);
-            waitMs(4_500);
+            launcher.setVelocity(TurretVelocity);
+            waitMs(0_500);
+            blocker.setPosition(BlockerOpen);
+            waitMs(4_000);
+            blocker.setPosition(BlockerBase);
             double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
-            rightFlowerIntakeServo.setPosition(flowerDown);
             leftflowerIntakeServo.setPosition(flowerDown);
             schedule(follow(follower, flower2()));
             flower_2 = true;
