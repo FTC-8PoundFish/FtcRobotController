@@ -155,29 +155,37 @@ public class noTurret extends OpMode {
 
     @Override
     public void loop() {
-        double drive = deadband(-gamepad1.left_stick_y);
-        double strafe = deadband(gamepad1.left_stick_x);
-        double turn = deadband(gamepad1.right_stick_x);
-        follower.update();
-        Pose robotPose = follower.pose(); // returns a Pose object
-        telemetry.addData("Robot X", robotPose.x());
-        telemetry.addData("Robot Y", robotPose.y());
-        telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
-        telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
-        telemetry.addData("Follower Mode", follower.mode());
+        updatePose();
+        handleTurret();
+        handleDrive();
+        launch();
+        handleIntake();
+        handleFlower();
         telemetry.update();
-        double[] speeds = {
-                (drive + strafe + turn),
-                (drive - strafe - turn),
-                (drive - strafe + turn),
-                (drive + strafe - turn)
-        };
-        if (gamepad1.dpad_left) {
+    }
+
+    private static double deadband(double value) {
+        return Math.abs(value) < STICK_DEADBAND ? 0 : value;
+    }
+
+    // Odometry: update the follower, show the pose, and let A reset the pose to the corner.
+    private void updatePose() {
+        follower.update();
+        if (gamepad1.a) {
             Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
             // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
             follower.setPose(cornerPose); // overrides our pose
+            follower.update();
         }
-        follower.update();
+        Pose robotPose = follower.pose();
+        telemetry.addData("Robot X", robotPose.x());
+        telemetry.addData("Robot Y", robotPose.y());
+        telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
+        telemetry.addData("Follower Mode", follower.mode());
+    }
+
+    // Manual turret: dpad_left / dpad_right turn the turret slowly while held.
+    private void handleTurret() {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
         double now = getRuntime();
@@ -186,13 +194,16 @@ public class noTurret extends OpMode {
         if (turretUp != turretDown) {  // ignore both held at once
             // Move a little each loop: TURRET_MANUAL_PER_SEC times the loop time (capped).
             double step = TURRET_MANUAL_PER_SEC * Math.min(dt, TURRET_MAX_STEP_DT);
-            if (turretUp) {
-                setTurret(turretPos + step);
-            } else if (turretDown) {
-                setTurret(turretPos - step);
-            }
+            setTurret(turretUp ? turretPos + step : turretPos - step);
         }
+        telemetry.addData("PosNow", turret.getPosition());
+    }
 
+    // Mecanum drive from the sticks, plus rocking (Y with sticks centered).
+    private void handleDrive() {
+        double drive = deadband(-gamepad1.left_stick_y);
+        double strafe = deadband(gamepad1.left_stick_x);
+        double turn = deadband(gamepad1.right_stick_x);
 
         // Holding y with both sticks centered rocks the robot forward and back (see
         // RobotRocker). Any stick input takes over, so normal driving always wins.
@@ -204,81 +215,78 @@ public class noTurret extends OpMode {
             drive = rock;
         }
 
-        launch();
-        if (gamepad1.right_trigger_pressed){
-            intake.setPower(-1);
-            neoWindmill.setPower(-1);
-            stopIntake = true;
-        }
-        if (stopIntake&&!gamepad1.right_trigger_pressed){
-            intake.setPower(0);
-            neoWindmill.setPower(windmillSpeed);
-        }
-        if (gamepad1.left_trigger_pressed){
-            stopIntake = false;
-            intake.setPower(1);
-            neoWindmill.setPower(windmillSpeed);
-        }
-        // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side).
-        if (gamepad1.dpad_down || gamepad1.dpad_up) {
-            if (gamepad1.dpad_down){
-                flowerPos = flowerHome() + flower90Deg();
-            } else if (gamepad1.dpad_up){
-                flowerPos = flowerHome();
-            }
-            flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
-            flowerIntakeServo.setPosition(flowerPos);
-        }
+        double[] speeds = {
+                (drive + strafe + turn),
+                (drive - strafe - turn),
+                (drive - strafe + turn),
+                (drive + strafe - turn)
+        };
 
-
-
-        // Loop through all values in the speeds[] array and find the greatest
-        // *magnitude*.  Not the greatest velocity.
-        double max = Math.abs(speeds[0]);
+        // If any wheel is over 1, scale them all down by the largest magnitude.
+        double max = 0;
         for (double speed : speeds) {
-            if (max < Math.abs(speed)) max = Math.abs(speed);
+            max = Math.max(max, Math.abs(speed));
         }
-
-        // If and only if the maximum is outside the range we want it to be,
-        // normalize all the other speeds based on the given speed value.
         if (max > 1) {
             for (int i = 0; i < speeds.length; i++) speeds[i] /= max;
         }
 
-        // While R1 is held, re-aim every loop so the turret keeps facing the Hive as the
-        // robot's heading (and position) changes. The first aim also clears aimingTurret, which
-        // lets launch() open the blocker.
-        telemetry.addData("PosNow",turret.getPosition());
-
-        // apply the calculated values to the motors.
         frontLeft.setPower(speeds[0]);
         frontRight.setPower(speeds[1]);
         backLeft.setPower(speeds[2]);
         backRight.setPower(speeds[3]);
     }
 
-    private static double deadband(double value) {
-        return Math.abs(value) < STICK_DEADBAND ? 0 : value;
+    // Intake: right trigger = reverse (spit out), left trigger = intake on.
+    // Releasing the right trigger stops the intake until the left trigger turns it back on.
+    private void handleIntake() {
+        if (gamepad1.right_trigger_pressed) {
+            intake.setPower(-1);
+            setWindmillUnlessShooting(-1);
+            stopIntake = true;
+        }
+        if (stopIntake && !gamepad1.right_trigger_pressed) {
+            intake.setPower(0);
+            setWindmillUnlessShooting(windmillSpeed);
+        }
+        if (gamepad1.left_trigger_pressed) {
+            stopIntake = false;
+            intake.setPower(1);
+            setWindmillUnlessShooting(windmillSpeed);
+        }
     }
 
-    // Stop every motor and servo that moves: drivetrain (and any follower path or hold),
-    // launcher, intake and windmill. The intake stays off after release until a trigger
-    // turns it back on.
+    // Shooting takes priority: while R1 is held, launch() owns the windmill, so the
+    // intake controls leave it alone (they still drive the intake motor).
+    private void setWindmillUnlessShooting(double power) {
+        if (!gamepad1.right_bumper) {
+            neoWindmill.setPower(power);
+        }
+    }
+
+    // Flower: dpad_down = home + 90 degrees, dpad_up = home.
+    private void handleFlower() {
+        if (gamepad1.dpad_down) {
+            flowerPos = flowerHome() + flower90Deg();
+        } else if (gamepad1.dpad_up) {
+            flowerPos = flowerHome();
+        } else {
+            return;
+        }
+        flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
+        flowerIntakeServo.setPosition(flowerPos);
+    }
+
+    // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
+    // releasing R1 stops the launcher and closes the blocker.
     void launch() {
         String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
         telemetry.addData("Launcher Speed", speed);
-        telemetry.update();
         if (gamepad1.right_bumper) {
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
+                launcher.setVelocity(TurretVelocity);
             }
-            launcher.setVelocity(TurretVelocity);
-        } else {
-            rightBumperHeldSince = -1;
-            launcher.setVelocity(0);
-        }
-        if (gamepad1.right_bumper) {
-            launcher.setVelocity(TurretVelocity);
             // Open the blocker when ANY of these is true:
             //   1. launcher speed is within TurretGap of TurretVelocity
             //   2. R1 has been held for at least MaxBlockerWaitTime ms
@@ -293,6 +301,8 @@ public class noTurret extends OpMode {
                 neoWindmill.setPower(1);
             }
         } else {
+            rightBumperHeldSince = -1;
+            launcher.setVelocity(0);
             blocker.setPosition(BlockerBase);
             neoWindmill.setPower(windmillSpeed);
         }
