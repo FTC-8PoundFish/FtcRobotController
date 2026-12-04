@@ -31,17 +31,10 @@ import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.forward;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_DRIVE_MAX_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_HALF_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_INCHES;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
 import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherTargetVelocity;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_HALF_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_INCHES;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -93,7 +86,6 @@ public class AutoShoot3 extends OpMode {
 
     private GoBildaPinpointDriver odo;
 
-    protected WindmillFeeder windmillFeeder;
 
     /**
      * Called every loop once the 6s shooting window is over, after the shared garden
@@ -137,7 +129,6 @@ public class AutoShoot3 extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
-        windmillFeeder = new WindmillFeeder(neoWindmill);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -146,7 +137,8 @@ public class AutoShoot3 extends OpMode {
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setPosition(0);
+        blocker.setDirection(Servo.Direction.REVERSE);
+        blocker.setPosition(0.165);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -179,8 +171,10 @@ public class AutoShoot3 extends OpMode {
     @Override
     public void loop() {
         intake.setPower(1);
+
         leftIntakeServo.setPower(1);
         rightIntakeServo.setPower(1);
+        neoWindmill.setPower(0.6);
 
         follower.update();
         Scheduler.execute();
@@ -200,7 +194,6 @@ public class AutoShoot3 extends OpMode {
         if (elapsed > 4_500) {
             blocker.setPosition(0);
             launcher.setVelocity(0);
-            neoWindmill.setPower(0);
             launcher.setPower(0);
             intake.setPower(1);
             if (!launch_Done) {

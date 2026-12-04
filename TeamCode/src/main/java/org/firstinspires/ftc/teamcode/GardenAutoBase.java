@@ -81,8 +81,6 @@ public abstract class GardenAutoBase extends OpMode {
 
     private GoBildaPinpointDriver odo;
 
-    protected WindmillFeeder windmillFeeder;
-
     /**
      * Called every loop once the 6s shooting window is over, after the shared garden
      * steps. elapsedMs is the time since PLAY.
@@ -150,7 +148,6 @@ public abstract class GardenAutoBase extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
-        windmillFeeder = new WindmillFeeder(neoWindmill);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -159,7 +156,8 @@ public abstract class GardenAutoBase extends OpMode {
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setPosition(0);
+        blocker.setDirection(Servo.Direction.REVERSE);
+        blocker.setPosition(0.165);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -194,6 +192,7 @@ public abstract class GardenAutoBase extends OpMode {
         intake.setPower(1);
         leftIntakeServo.setPower(1);
         rightIntakeServo.setPower(1);
+        neoWindmill.setPower(1);
 
         follower.update();
         Scheduler.execute();

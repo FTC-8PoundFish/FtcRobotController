@@ -42,11 +42,10 @@ public class AutoShootGarden extends GardenAutoBase {
         if (elapsed > 18_000 && elapsed < 26_000) {
             launcher.setVelocity(autoLauncherTargetVelocity());
             if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                windmillFeeder.feed();
                 neoWindmill.setPower(1);
                 intakePower += 0.5;
             } else {
-                windmillFeeder.stop();
+                neoWindmill.setPower(0.6);
             }
         }
         if (!kaboom && elapsed > 26_000) {

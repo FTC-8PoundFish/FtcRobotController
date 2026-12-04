@@ -1,0 +1,308 @@
+/* Copyright (c) 2017 FIRST. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification,
+ * are permitted (subject to the limitations in the disclaimer below) provided that
+ * the following conditions are met:
+ *
+ * Redistributions of source code must retain the above copyright notice, this list
+ * of conditions and the following disclaimer.
+ *
+ * Redistributions in binary form must reproduce the above copyright notice, this
+ * list of conditions and the following disclaimer in the documentation and/or
+ * other materials provided with the distribution.
+ *
+ * Neither the name of FIRST nor the names of its contributors may be used to endorse or
+ * promote products derived from this software without specific prior written permission.
+ *
+ * NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS
+ * LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package org.firstinspires.ftc.teamcode;
+
+import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
+import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
+import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
+import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
+
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
+import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
+import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
+import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
+import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
+import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
+import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
+
+
+
+/*
+ * Same as DriveTest ("Driving"), but with no Limelight at all: no camera setup and no
+ * AprilTag checks. The R1 turret aim points the turret at the Hive using odometry only.
+ *
+ * Launcher speeds come from LauncherConfig (tunable on FTC Dashboard).
+ */
+@TeleOp(name = "TRUE_DRIVE", group = "OpMode")
+public class noTurret extends OpMode {
+
+    private DcMotor frontRight, frontLeft, backRight, backLeft;
+    private DcMotorEx launcher = null;
+    private DcMotor neoWindmill = null;
+    private long rightBumperHeldSince = -1;
+    private static final double TURRET_MANUAL_PER_SEC = 0.09;
+    // Longest loop time counted toward one step, so a slow loop can't turn into a jump.
+    private static final double TURRET_MAX_STEP_DT = 0.05;
+    private DcMotor intake = null;
+    private Servo blocker = null;
+    // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
+    double flowerPos;
+
+    private static final double turretHome = 0.25;
+    double turretPos = turretHome;
+
+    private final RobotRocker rocker = new RobotRocker();
+    private Servo flowerIntakeServo = null;
+    private Servo turret = null;
+    boolean stopIntake = false;
+    private static final double STICK_DEADBAND = 0.05;
+    // True after left_trigger turns the intake on, until right_trigger is used.
+    private boolean intakeLatchedOn = false;
+    private double lastLoopTime = -1;
+
+
+    private Follower follower;
+
+
+    @Override
+    public void start(){
+    }
+
+
+    @Override
+    public void init() {
+        // Initialize the hardware variables. Note that the strings used here as parameters
+        // to 'get' must correspond to the names assigned during the robot configuration
+        // step (using the FTC Robot Controller app on the phone).
+        frontRight = hardwareMap.get(DcMotor.class, "rightFront");
+        frontLeft = hardwareMap.get(DcMotor.class, "leftFront");
+        backRight = hardwareMap.get(DcMotor.class, "rightBack");
+        backLeft = hardwareMap.get(DcMotor.class, "leftBack");
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
+        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
+        turret = hardwareMap.get(Servo.class, "turret");
+        blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
+        blocker.setPosition(0.165);
+        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
+        turret.setPosition(turretHome);
+        intake.setZeroPowerBehavior(BRAKE);
+        flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
+        flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
+        // Read flowerHome() here rather than at construction so a dashboard change applies
+        // the next time this OpMode is initialized.
+        flowerPos = flowerHome();
+
+       flowerIntakeServo.setPosition(flowerPos);
+        follower = Constants.create(hardwareMap);
+
+        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        backRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        neoWindmill.setPower(0);
+        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        /*
+         * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
+         * slow down much faster when it is coasting. This creates a much more controllable
+         * drivetrain. As the robot stops much quicker.
+         */
+        frontRight.setZeroPowerBehavior(FLOAT);
+        frontLeft.setZeroPowerBehavior(FLOAT);
+        backLeft.setZeroPowerBehavior(FLOAT);
+        backRight.setZeroPowerBehavior(FLOAT);
+        intake.setZeroPowerBehavior(BRAKE);
+
+
+        // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
+        // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
+        // made turning in place read as x/y movement.
+
+        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        follower.setPose(cornerPose);
+
+    }
+
+    @Override
+    public void loop() {
+        double drive = deadband(-gamepad1.left_stick_y);
+        double strafe = deadband(gamepad1.left_stick_x);
+        double turn = deadband(gamepad1.right_stick_x);
+        follower.update();
+        Pose robotPose = follower.pose(); // returns a Pose object
+        telemetry.addData("Robot X", robotPose.x());
+        telemetry.addData("Robot Y", robotPose.y());
+        telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
+        telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
+        telemetry.addData("Follower Mode", follower.mode());
+        telemetry.update();
+        double[] speeds = {
+                (drive + strafe + turn),
+                (drive - strafe - turn),
+                (drive - strafe + turn),
+                (drive + strafe - turn)
+        };
+        if (gamepad1.dpad_left) {
+            Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
+            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+            follower.setPose(cornerPose); // overrides our pose
+        }
+        follower.update();
+        boolean turretUp = gamepad1.dpad_left;
+        boolean turretDown = gamepad1.dpad_right;
+        double now = getRuntime();
+        double dt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
+        lastLoopTime = now;
+        if (turretUp != turretDown) {  // ignore both held at once
+            // Move a little each loop: TURRET_MANUAL_PER_SEC times the loop time (capped).
+            double step = TURRET_MANUAL_PER_SEC * Math.min(dt, TURRET_MAX_STEP_DT);
+            if (turretUp) {
+                setTurret(turretPos + step);
+            } else if (turretDown) {
+                setTurret(turretPos - step);
+            }
+        }
+
+
+        // Holding y with both sticks centered rocks the robot forward and back (see
+        // RobotRocker). Any stick input takes over, so normal driving always wins.
+        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
+                && deadband(gamepad1.right_stick_y) == 0;
+        boolean rocking = gamepad1.y && sticksCentered;
+        double rock = rocker.drive(rocking);
+        if (rocking) {
+            drive = rock;
+        }
+
+        launch();
+        if (gamepad1.right_trigger_pressed){
+            intake.setPower(-1);
+            neoWindmill.setPower(-1);
+            stopIntake = true;
+        }
+        if (stopIntake&&!gamepad1.right_trigger_pressed){
+            intake.setPower(0);
+            neoWindmill.setPower(windmillSpeed);
+        }
+        if (gamepad1.left_trigger_pressed){
+            stopIntake = false;
+            intake.setPower(1);
+            neoWindmill.setPower(windmillSpeed);
+            intakeLatchedOn = true;
+        }
+        if (gamepad1.right_trigger_pressed) {
+            intakeLatchedOn = false;
+        }
+        // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side).
+        if (gamepad1.dpad_down || gamepad1.dpad_up) {
+            if (gamepad1.dpad_down){
+                flowerPos = flowerHome() + flower90Deg();
+            } else if (gamepad1.dpad_up){
+                flowerPos = flowerHome();
+            }
+            flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
+            flowerIntakeServo.setPosition(flowerPos);
+        }
+
+
+
+        // Loop through all values in the speeds[] array and find the greatest
+        // *magnitude*.  Not the greatest velocity.
+        double max = Math.abs(speeds[0]);
+        for (double speed : speeds) {
+            if (max < Math.abs(speed)) max = Math.abs(speed);
+        }
+
+        // If and only if the maximum is outside the range we want it to be,
+        // normalize all the other speeds based on the given speed value.
+        if (max > 1) {
+            for (int i = 0; i < speeds.length; i++) speeds[i] /= max;
+        }
+
+        // While R1 is held, re-aim every loop so the turret keeps facing the Hive as the
+        // robot's heading (and position) changes. The first aim also clears aimingTurret, which
+        // lets launch() open the blocker.
+        telemetry.addData("PosNow",turret.getPosition());
+
+        // apply the calculated values to the motors.
+        frontLeft.setPower(speeds[0]);
+        frontRight.setPower(speeds[1]);
+        backLeft.setPower(speeds[2]);
+        backRight.setPower(speeds[3]);
+    }
+
+    private static double deadband(double value) {
+        return Math.abs(value) < STICK_DEADBAND ? 0 : value;
+    }
+
+    // Stop every motor and servo that moves: drivetrain (and any follower path or hold),
+    // launcher, intake and windmill. The intake stays off after release until a trigger
+    // turns it back on.
+    void launch() {
+        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
+        telemetry.addData("Launcher Speed", speed);
+        telemetry.update();
+        if (gamepad1.right_bumper) {
+            if (rightBumperHeldSince < 0) {
+                rightBumperHeldSince = System.currentTimeMillis();
+            }
+            launcher.setVelocity(TurretVelocity);
+        } else {
+            rightBumperHeldSince = -1;
+            launcher.setVelocity(0);
+        }
+        if (gamepad1.right_bumper) {
+            launcher.setVelocity(TurretVelocity);
+            if (Math.abs(launcher.getVelocity()) > (Math.abs(TurretVelocity) - Math.abs(TurretGap)) || rightBumperHeldSince - System.currentTimeMillis() > MaxBlockerWaitTime) {
+                telemetry.addLine("Blocker Opening");
+                blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
+            }
+        } else {
+            if (!gamepad1.dpad_left) {
+                blocker.setPosition(BlockerBase);
+            }
+//                if (thisIsSoWeDontGetAPenalty) {
+            neoWindmill.setPower(0.6);
+//                }
+        }
+    }
+
+    private void setTurret(double pos) {
+        turretPos = Math.max(0.0, Math.min(1.0, pos));
+        turret.setPosition(turretPos);
+    }
+}

@@ -60,8 +60,6 @@ public class ThreeTips extends OpMode {
     protected long startTime;
     private int shootHeadingUsed = SHOOT_HEADING;
 
-    // How long each shot feeds balls into the launcher (cut short if needed so the robot can
-    // still start parking with PARK_NOW_MS left).
     private static final long SHOOT_MS = 5_000;
     // Time limits, counted against the 30s autonomous period:
     //   less than SKIP_GARDEN_MS left after the first shot -> skip the garden, park.
@@ -75,7 +73,7 @@ public class ThreeTips extends OpMode {
     private static final int WAIT_TAG_MIN = 34, WAIT_TAG_MAX = 41;
     private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
 
-    // True while a shot is running; loop() feeds the windmill while it's set.
+
     private boolean launching = false;
     // The tag that started the first shot, or -1 before one is seen.
     private int seenTagId = -1;
@@ -111,7 +109,6 @@ public class ThreeTips extends OpMode {
 
     private GoBildaPinpointDriver odo;
 
-    protected WindmillFeeder windmillFeeder;
 
     private Path toFlower(){
         return line(shootPose,flower).linear(shootPose, flower);
@@ -183,9 +180,6 @@ public class ThreeTips extends OpMode {
         });
     }
 
-    // Spin the launcher up and feed for SHOOT_MS (loop() feeds only once the launcher is up to
-    // speed), then stop the launcher and the windmill. Stops early if needed so at least
-    // PARK_NOW_MS is left to park.
     private Command shoot(String label) {
         return sequential(
                 instant(() -> {
@@ -197,7 +191,6 @@ public class ThreeTips extends OpMode {
                 instant(() -> {
                     launching = false;
                     launcher.setVelocity(0);
-                    windmillFeeder.stop();
                     blocker.setPosition(0);
                 }));
     }
@@ -275,7 +268,6 @@ public class ThreeTips extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
-        windmillFeeder = new WindmillFeeder(neoWindmill);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
@@ -320,6 +312,7 @@ public class ThreeTips extends OpMode {
         intake.setPower(1);
         leftIntakeServo.setPower(1);
         rightIntakeServo.setPower(1);
+        neoWindmill.setPower(1);
 
         follower.update();
         updateTags();
@@ -327,7 +320,6 @@ public class ThreeTips extends OpMode {
         if (!parking && msLeft() < PARK_NOW_MS) {
             launching = false;
             launcher.setVelocity(0);
-            windmillFeeder.stop();
             blocker.setPosition(0);
             Scheduler.reset();  // cancel whatever command is still running
             follower.stop();    // and stop the drivetrain from following its path

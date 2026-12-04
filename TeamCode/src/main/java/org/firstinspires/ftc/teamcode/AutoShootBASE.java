@@ -85,7 +85,6 @@ public abstract class AutoShootBASE extends OpMode {
 
     private GoBildaPinpointDriver odo;
 
-    private WindmillFeeder windmillFeeder;
 
     public static int Launcher_Velocity = 0;
 
@@ -155,7 +154,7 @@ public abstract class AutoShootBASE extends OpMode {
         return sequential(
                 instant(() -> {
                     launcher.setVelocity(secondLauncherTargetVelocity());
-                    launching = true;  // loop() feeds the windmill while this is true
+                    launching = true;
                 }),
                 // Built when reached, so dashboard changes and the time left on the clock apply.
                 lazy(() -> {
@@ -166,7 +165,6 @@ public abstract class AutoShootBASE extends OpMode {
                 instant(() -> {
                     launching = false;
                     launcher.setVelocity(0);
-                    windmillFeeder.stop();
                     blocker.setPosition(0);
                 }));
     }
@@ -344,7 +342,6 @@ public abstract class AutoShootBASE extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
-        windmillFeeder = new WindmillFeeder(neoWindmill);
         // Intake and flower setup, copied from DriveTest.
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
@@ -355,7 +352,8 @@ public abstract class AutoShootBASE extends OpMode {
         leftIntakeServo.setPower(0);
         rightIntakeServo.setPower(0);
         blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setPosition(0);
+        blocker.setDirection(Servo.Direction.REVERSE);
+        blocker.setPosition(0.165);
         rightFlowerIntakeServo = hardwareMap.get(Servo.class, "flowery");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         rightFlowerIntakeServo.setDirection(Servo.Direction.REVERSE);
@@ -421,6 +419,7 @@ public abstract class AutoShootBASE extends OpMode {
 
     @Override
     public void loop() {
+        neoWindmill.setPower(1);
         launcher.setVelocity(secondLauncherTargetVelocity());
         intake.setPower(1);
         rightIntakeServo.setPower(1);

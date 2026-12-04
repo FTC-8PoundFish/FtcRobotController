@@ -34,7 +34,7 @@ public class SecondConfig {
     // Read when INIT is pressed.
     public static double SECOND_FLOWER_Y = 99;
 
-    // At the flower, how long to wait after lowering the flower intake before the jiggle
+    // At the flower, holong to wait after lowering the flower intake before the jiggle
     // starts, so it's fully down first. Read when the flower starts lowering.
     public static int SECOND_FLOWER_DOWN_MS = 500;
 
