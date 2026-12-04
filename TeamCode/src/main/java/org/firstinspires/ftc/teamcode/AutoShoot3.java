@@ -211,8 +211,8 @@ public class AutoShoot3 extends OpMode {
             phase = "shooting";
             if (launcher.getVelocity()>TurretVelocity-TurretGap) {
                 blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
             }
-            intakePower += 0.5;
         }
         if (elapsed>8_000){
             if (!flower_Done){

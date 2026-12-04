@@ -221,8 +221,10 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            blocker.setPosition(BlockerOpen);
-            intakePower += 0.5;
+            if (launcher.getVelocity()>TurretVelocity-TurretGap) {
+                blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
+            }
         }
         telemetry.update();
     }
