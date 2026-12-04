@@ -62,7 +62,7 @@ import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
  * Launcher speeds come from LauncherConfig (tunable on FTC Dashboard).
  */
 @TeleOp(name = "TRUE_DRIVE", group = "OpMode")
-public class noTurret extends OpMode {
+public class TrueDrive extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
     private DcMotorEx launcher = null;
@@ -122,7 +122,7 @@ public class noTurret extends OpMode {
         turret = hardwareMap.get(Servo.class, "turret");
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(0.165);
+        blocker.setPosition(BlockerBase);
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         turret.setPosition(turretHome);
         intake.setZeroPowerBehavior(BRAKE);
@@ -206,9 +206,11 @@ public class noTurret extends OpMode {
         boolean turretDown = gamepad1.dpad_right;
         if (turretUp && !turretDown && turretPos<0.5){
             turretPos += 0.15;
+            setTurret(turretPos);
         }
         if (!turretUp && turretDown && turretPos>0.25){
             turretPos -= 0.15;
+            setTurret(turretPos);
         }
         telemetry.addData("PosNow", turret.getPosition());
     }

@@ -39,6 +39,7 @@ import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherMinVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherTargetVelocity;
+import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
 import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
 
@@ -182,7 +183,7 @@ public class DriveTest extends OpMode {
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(0.165);
+        blocker.setPosition(BlockerBase);
         turret.setPosition(turretHome);
         intake.setZeroPowerBehavior(BRAKE);
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");

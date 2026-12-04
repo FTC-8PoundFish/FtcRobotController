@@ -276,6 +276,7 @@ public class ThreeTips extends OpMode {
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(0);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);

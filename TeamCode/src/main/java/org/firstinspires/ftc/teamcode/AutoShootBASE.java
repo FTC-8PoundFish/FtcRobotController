@@ -104,8 +104,8 @@ public abstract class AutoShootBASE extends OpMode {
     //   blue: 38-41 (audience side),     42-45 (far from audience)
     // Accept both clusters of our color, in case the robot sees the other cell or the
     // stickers are swapped between cells.
-    protected static final int RED_TAG_MIN = 30, RED_TAG_MAX = 37;
-    protected static final int BLUE_TAG_MIN = 38, BLUE_TAG_MAX = 45;
+    protected static final int RED_TAG_MIN = 30, RED_TAG_MAX = 33;
+    protected static final int BLUE_TAG_MIN = 42, BLUE_TAG_MAX = 45;
     private Limelight3A limelight;
     private final Set<Integer> knownTagIds = new HashSet<>();
     private boolean watchingForNewTag = false;
@@ -115,7 +115,9 @@ public abstract class AutoShootBASE extends OpMode {
     protected abstract String allianceName();
 
     // Whether this AprilTag ID is one of the tags we wait for before shooting.
-    protected abstract boolean isOurTag(int id);
+    protected boolean isOurTag(int id) {
+        return (id >= RED_TAG_MIN && id <= RED_TAG_MAX) || (id >= BLUE_TAG_MIN && id <= BLUE_TAG_MAX);
+    }
 
 
     private Path startToShoot() {
@@ -338,12 +340,13 @@ public abstract class AutoShootBASE extends OpMode {
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
         blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         telemetry.addData(
                 "Speed",
-                "target (%d), min (%d) flower_left (%f), flower_right (%f)",
+                "target (%d), min (%d) flower_left (%f)",
                 secondLauncherTargetVelocity(),
                 secondLauncherMinVelocity(),
                 leftflowerIntakeServo.getPosition());
@@ -353,6 +356,7 @@ public abstract class AutoShootBASE extends OpMode {
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
@@ -420,8 +424,13 @@ public abstract class AutoShootBASE extends OpMode {
                 : "none");
 
         if (launching) {
-            blocker.setPosition(BlockerOpen);
-            neoWindmill.setPower(1);
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+                    <= Math.abs(TurretGap);
+            if (atSpeed) {
+                telemetry.addLine("Blocker Opening");
+                blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
+            }
         }
 
         telemetry.update();

@@ -69,6 +69,7 @@ public class TurretTest extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         turret = hardwareMap.get(Servo.class, "turret");
         blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         // Send the starting position now, so the first dpad press moves slowly from here
         // instead of the servo snapping to turretPos at full speed.

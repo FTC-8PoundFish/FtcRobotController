@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelo
  */
 @Autonomous(name = "Twice_The_Fun", group = "OpMode")
 public class AutoShootGarden extends GardenAutoBase {
-    private final Pose seccondPose = p.of(32,34,216);
+    private final Pose seccondPose = p.of(32,34,200);
 
     private boolean boom = false;
     private boolean kaboom = false;
@@ -36,13 +36,13 @@ public class AutoShootGarden extends GardenAutoBase {
             launcher.setVelocity(autoLauncherTargetVelocity());
             switchTo(follow(follower, GardenToSecond()));
         }
-        if (elapsed > 18_000 && elapsed < 26_000) {
+        if (elapsed > 18_000 && elapsed < 25_000) {
             launcher.setVelocity(autoLauncherTargetVelocity());
             blocker.setPosition(0.3);
             neoWindmill.setPower(1);
             intakePower += 0.5;
         }
-        if (!kaboom && elapsed > 26_000) {
+        if (!kaboom && elapsed > 25_000) {
             kaboom = true;
             blocker.setPosition(0);
             phase = "parking";

@@ -26,6 +26,7 @@ import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
+import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherGap;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.forward;
@@ -151,10 +152,12 @@ public abstract class GardenAutoBase extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
     }
@@ -195,7 +198,7 @@ public abstract class GardenAutoBase extends OpMode {
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Follower Mode", follower.mode());
 
-        if (elapsed > 6_000) {
+        if (elapsed > 5_000) {
             launcher.setVelocity(0);
             neoWindmill.setPower(0);
             launcher.setPower(0);
@@ -206,7 +209,7 @@ public abstract class GardenAutoBase extends OpMode {
                 schedule(follow(follower, toGardenAproach()));
             }
             // Checked every loop (not just once above) so it actually fires on time.
-            if (!stopped && elapsed > 7_000) {
+            if (!stopped && elapsed > 6_000) {
                 stopped = true;
                 phase = "driving into garden";
                 Constants.foresightConfig.maxPathSpeed.set(1.0);
@@ -221,7 +224,10 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            if (launcher.getVelocity()>TurretVelocity-TurretGap) {
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(autoLauncherTargetVelocity()))
+                    <= Math.abs(autoLauncherGap);
+            if (atSpeed) {
+                telemetry.addLine("Blocker Opening");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
             }
