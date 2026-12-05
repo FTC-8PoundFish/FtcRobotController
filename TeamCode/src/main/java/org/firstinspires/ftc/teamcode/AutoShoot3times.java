@@ -39,8 +39,8 @@ import com.qualcomm.robotcore.hardware.Servo;
  * next (shoot again from a second pose, or park).
  * Tunables (SHOOT_HEADING, GARDEN_*) are in GardenConfig, tunable on FTC Dashboard.
  */
-@Autonomous(name = "AutoShoot3", group = "OpMode")
-public class AutoShoot3 extends OpMode {
+@Autonomous(name = "AutoShoot3times", group = "OpMode")
+public class AutoShoot3times extends OpMode {
     protected long startTime;
     private int shootHeadingUsed = SHOOT_HEADING;
 
@@ -131,7 +131,7 @@ public class AutoShoot3 extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
-
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -216,8 +216,8 @@ public class AutoShoot3 extends OpMode {
             phase = "shooting";
             if (launcher.getVelocity() > TurretVelocity - TurretGap) {
                 blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
             }
-            intakePower += 0.5;
         }
         if (elapsed > 8_000) {
             if (!flower_Done) {

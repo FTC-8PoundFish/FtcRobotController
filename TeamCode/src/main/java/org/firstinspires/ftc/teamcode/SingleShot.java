@@ -14,7 +14,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
  * second pose to shoot again.
  */
 @Autonomous(name = "SingleShot", group = "OpMode")
-public class AutoShootFirstTRUE extends GardenAutoBase {
+public class SingleShot extends GardenAutoBase {
     private boolean kaboom = false;
 
     // Straight from the garden to park would cut through the middle garden, so first drive

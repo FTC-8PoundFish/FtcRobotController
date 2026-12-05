@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
-import static org.firstinspires.ftc.teamcode.AutoShootBASE.BLUE_TAG_MIN;
-import static org.firstinspires.ftc.teamcode.AutoShootBASE.RED_TAG_MIN;
+import static org.firstinspires.ftc.teamcode.AutoShootSecond.BLUE_TAG_MIN;
+import static org.firstinspires.ftc.teamcode.AutoShootSecond.RED_TAG_MIN;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;

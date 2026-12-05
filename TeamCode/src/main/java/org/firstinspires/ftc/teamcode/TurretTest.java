@@ -28,15 +28,13 @@
  */
 
 package org.firstinspires.ftc.teamcode;
-
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
 import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
-import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
-import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
-
+import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
+import static org.firstinspires.ftc.config.TurretConfig.TURRET_BASE;
+import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -44,7 +42,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
 @TeleOp(name = "TurretTest", group = "OpMode")
 public class TurretTest extends OpMode {
     // Manual turret speed: servo position change per second while dpad_up / dpad_down is held
@@ -59,7 +56,7 @@ public class TurretTest extends OpMode {
     private Servo turret = null;
     boolean stopIntake = false;
     boolean thisIsSoWeDontGetAPenalty = false;
-    private double turretPos = TurretBase;
+    private double turretPos = TURRET_BASE;
     private double lastLoopTime = -1;
     private long rightBumperHeldSince = -1;
     private boolean intakeLatchedOn = false;
@@ -72,6 +69,7 @@ public class TurretTest extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         turret = hardwareMap.get(Servo.class, "turret");
         blocker = hardwareMap.get(Servo.class, "blocker");
+        blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         // Send the starting position now, so the first dpad press moves slowly from here
         // instead of the servo snapping to turretPos at full speed.
@@ -83,24 +81,23 @@ public class TurretTest extends OpMode {
         intake.setZeroPowerBehavior(BRAKE);
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
     }
 
     @Override
     public void loop() {
         launch();
-        if (gamepad1.right_trigger_pressed) {
-            thisIsSoWeDontGetAPenalty = true;
+        if (gamepad1.right_trigger_pressed){
+            thisIsSoWeDontGetAPenalty=true;
             intake.setPower(-1);
             neoWindmill.setPower(-0.3);
             stopIntake = true;
         }
-        if (stopIntake && !gamepad1.right_trigger_pressed) {
+        if (stopIntake&&!gamepad1.right_trigger_pressed){
             intake.setPower(0);
             neoWindmill.setPower(0.4);
         }
-        if (gamepad1.left_trigger_pressed) {
+        if (gamepad1.left_trigger_pressed){
             thisIsSoWeDontGetAPenalty = true;
             stopIntake = false;
             intake.setPower(1);
@@ -120,10 +117,10 @@ public class TurretTest extends OpMode {
         boolean turretDown = gamepad1.dpad_down;
         boolean blockerUp = gamepad1.dpad_left;
         boolean blockerDown = gamepad1.dpad_right;
-        if (gamepad1.dpad_up || gamepad1.dpad_down) {
+        if (gamepad1.dpad_up||gamepad1.dpad_down){
             thisIsSoWeDontGetAPenalty = true;
         }
-        if (turretUp != turretDown) { // ignore both held at once
+        if (turretUp != turretDown) {  // ignore both held at once
             // Move a little each loop: TURRET_MANUAL_PER_SEC times the loop time (capped).
             double step = TURRET_MANUAL_PER_SEC * Math.min(dt, TURRET_MAX_STEP_DT);
             if (turretUp) {
@@ -132,31 +129,27 @@ public class TurretTest extends OpMode {
                 setTurret(turretPos - step);
             }
         }
-        //        if (gamepad1.left_bumper){
-        //            setTurret(BlockerBase/2);
-        //        }
-        //        if (gamepad1.x){
-        //            setTurret(BlockerBase);
-        //        }
-        if (blockerUp != blockerDown) { // ignore both held at once
+//        if (gamepad1.left_bumper){
+//            setTurret(BlockerBase/2);
+//        }
+//        if (gamepad1.x){
+//            setTurret(BlockerBase);
+//        }
+        if (blockerUp != blockerDown) {  // ignore both held at once
             if (blockerUp) {
-                //                setBlocker(BlockerBase + step);
+//                setBlocker(BlockerBase + step);
                 blocker.setPosition(BlockerOpen);
             } else if (blockerDown) {
                 blocker.setPosition(BlockerBase);
             }
         }
-        telemetry.addData("turretPos", turret.getPosition());
+        telemetry.addData("turretPos",turret.getPosition());
         telemetry.update();
-    }
 
+
+    }
     void launch() {
-        String speed =
-                launcher.getVelocity()
-                        + ":"
-                        + TurretVelocity
-                        + ": "
-                        + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
+        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (Math.abs(TurretVelocity)-Math.abs(TurretGap));
         telemetry.addData("Launcher Speed", speed);
         telemetry.update();
         if (gamepad1.right_bumper) {
@@ -170,8 +163,7 @@ public class TurretTest extends OpMode {
         }
         if (gamepad1.right_bumper) {
             launcher.setVelocity(TurretVelocity);
-            if (Math.abs(launcher.getVelocity()) > (Math.abs(TurretVelocity) - Math.abs(TurretGap))
-                    || rightBumperHeldSince - System.currentTimeMillis() > MaxBlockerWaitTime) {
+            if (Math.abs(launcher.getVelocity())>(Math.abs(TurretVelocity)-Math.abs(TurretGap)) || rightBumperHeldSince - System.currentTimeMillis() > MaxBlockerWaitTime) {
                 telemetry.addLine("Blocker Opening");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
