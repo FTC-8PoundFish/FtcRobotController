@@ -203,6 +203,10 @@ public class TrueDrive extends OpMode {
     // TURRET_MIN..TURRET_BASE is 90 degrees and TURRET_BASE..TURRET_MAX is 90 degrees, so there
     // are 5 positions: MIN, halfway to BASE, BASE, halfway to MAX, MAX.
     private void handleTurret() {
+        // prevent accidental press together with flower servo
+        if (gamepad1.dpad_up || gamepad1.dpad_down) {
+            return;
+        }
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
         // One step per press: act only when a button goes down, and not while both are held.
