@@ -54,7 +54,7 @@ import static org.firstinspires.ftc.config.TurretConfig.*;
  * Same as DriveTest ("Driving"), but with no Limelight at all: no camera setup and no
  * AprilTag checks. The R1 turret aim points the turret at the Hive using odometry only.
  *
- * Launcher speeds come from LauncherConfig (tunable on FTC Dashboard).
+ * Launcher speeds come from TurretConfig (tunable on FTC Dashboard).
  */
 @TeleOp(name = "TRUE_DRIVE", group = "OpMode")
 public class TrueDrive extends OpMode {
@@ -353,12 +353,12 @@ public class TrueDrive extends OpMode {
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
     // releasing R1 stops the launcher and closes the blocker.
     void launch() {
-        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
+        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (TurretVelocity - TurretGap);
         telemetry.addData("Launcher Speed", speed);
         if (gamepad1.right_bumper) {
+            launcher.setVelocity(TurretVelocity);
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
-                launcher.setVelocity(TurretVelocity);
                 // Remember the windmill power so it can be restored when R1 is released.
                 windmillBeforeShot = neoWindmill.getPower();
             }

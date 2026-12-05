@@ -12,7 +12,9 @@ import com.acmerobotics.dashboard.config.Config;
  * Read the values through the methods below, not the fields: if a field comes back as 0
  * (e.g. a cleared dashboard box), the method falls back to the default.
  */
-@Config
+// @Config commented out: not used by AutoShootSecond, TrueDrive, Twice_The_Fun or SingleShot
+// (forward moved to TurretConfig), so it's hidden from FTC Dashboard. Uncomment to tune it again.
+//@Config
 public class LauncherConfig {
     private static final int DEFAULT_LAUNCHER_TARGET_VELOCITY = 1423;
     private static final int DEFAULT_LAUNCHER_GAP = 55;

@@ -12,7 +12,6 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.pedropathing.ivy.Command;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -22,8 +21,6 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.function.LongSupplier;
 
 import static com.pedropathing.ivy.groups.Groups.sequential;
@@ -47,6 +44,7 @@ import static org.firstinspires.ftc.config.SecondConfig.SECOND_JIGGLE_STOP_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_DOWN_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_Y;
 import static org.firstinspires.ftc.config.TurretConfig.*;
+import static org.firstinspires.ftc.config.TurretConfig.forward;
 
 
 /*
@@ -62,6 +60,13 @@ public class AutoShootSecond extends OpMode {
     private boolean launching = false;
     // Time (ms after start) the MaxBlockerWaitTime fallback counts from; set in shoot().
     private long blockerWaitFromMs = 0;
+    // True once the second shot starts; it uses TurretAutoSecondVelocity instead of TurretVelocity.
+    private boolean secondShot = false;
+
+    // Launcher target for the current shot (read live, so dashboard changes apply).
+    private int shotVelocity() {
+        return secondShot ? TurretAutoSecondVelocity : TurretVelocity;
+    }
     // SECOND_SHOOT as read at shootPose; also decides whether we go to the flower after.
     private boolean shooting = false;
     private Follower follower;
@@ -70,7 +75,6 @@ public class AutoShootSecond extends OpMode {
     // y from SecondConfig.SECOND_FLOWER_Y (FTC Dashboard), read when INIT is pressed.
     private final Pose flowerPose = p.of(124, SECOND_FLOWER_Y, 0);
     // move forward for 0 inches to shoot (shoot from startPose)
-    private static final int forward = 0;
     private final Pose shootPose = p.of(144 - forward, 84, 0);
     private final Pose park = p.of(131, 135, 0);
     private final Pose twiceTheFun = p.of(135,110, 33);
@@ -78,7 +82,7 @@ public class AutoShootSecond extends OpMode {
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
-    private Servo leftflowerIntakeServo = null;
+    private Servo flowerIntakeServo = null;
     // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
     private Servo blocker = null;
     private DcMotor neoWindmill = null;
@@ -110,14 +114,8 @@ public class AutoShootSecond extends OpMode {
     protected static final int RED_TAG_MIN = 30, RED_TAG_MAX = 33;
     protected static final int BLUE_TAG_MIN = 42, BLUE_TAG_MAX = 45;
     private Limelight3A limelight;
-    private final Set<Integer> knownTagIds = new HashSet<>();
     private boolean watchingForNewTag = false;
     private int newTagId = -1;
-
-    // "red" or "blue"; shown in telemetry. AutoShootRED / AutoShootBLUE override this.
-    protected String allianceName() {
-        return "red or blue";
-    }
 
     // Whether this AprilTag ID is one of the tags we wait for before shooting.
     protected boolean isOurTag(int id) {
@@ -160,7 +158,8 @@ public class AutoShootSecond extends OpMode {
     private Command shoot(String label, LongSupplier time, boolean fromTag) {
         return sequential(
                 instant(() -> {
-                    launcher.setVelocity(TurretVelocity);
+                    secondShot = !fromTag;
+                    launcher.setVelocity(shotVelocity());
                     long now = System.currentTimeMillis() - startTime;
                     blockerWaitFromMs = fromTag && tagSeenAtMs >= 0 ? tagSeenAtMs : now;
                     launching = true;
@@ -168,7 +167,7 @@ public class AutoShootSecond extends OpMode {
                 // Built when reached, so dashboard changes and the time left on the clock apply.
                 lazy(() -> {
                     long ms = time.getAsLong();
-                    autoStage = label + ":" + TurretVelocity + " for " + ms + "ms";
+                    autoStage = label + ":" + shotVelocity() + " for " + ms + "ms";
                     return waitMs(ms);
                 }),
                 instant(() -> {
@@ -190,9 +189,8 @@ public class AutoShootSecond extends OpMode {
                 instant(() -> {
                     // Flower down, same as dpad_down in DriveTest.
                     double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
-                    leftflowerIntakeServo.setPosition(flowerDown);
-                    waitMs(0_777);
-                    autoStage = "lowering flower";
+                    flowerIntakeServo.setPosition(flowerDown);
+                    autoStage = "lowering flower to: " + flowerDown;
                 }),
                 // Servos don't report position, so give them time to get all the way down.
                 lazy(() -> waitMs(SECOND_FLOWER_DOWN_MS)),
@@ -200,7 +198,7 @@ public class AutoShootSecond extends OpMode {
                 lazy(this::jiggle),
                 instant(() -> {
                     // Flower back up to home, same as dpad_up in DriveTest.
-                    leftflowerIntakeServo.setPosition(flowerHome());
+                    flowerIntakeServo.setPosition(flowerHome());
                 }));
     }
 
@@ -290,13 +288,13 @@ public class AutoShootSecond extends OpMode {
                 }));
         // Tag never seen before time ran low: don't shoot, drive straight through to park.
         Command noTagPark = sequential(
-                instant(() -> autoStage = "no " + allianceName() + " tag, parking without shooting"),
+                instant(() -> autoStage = "no tag, parking without shooting"),
                 driveToShoot,
                 parkFromShoot("no tag seen"));
         return sequential(
                 instant(() -> {
                     watchingForNewTag = true;  // loop() sets newTagId when that tag shows up
-                    autoStage = "waiting for " + allianceName() + " AprilTag";
+                    autoStage = "waiting for AprilTag";
                 }),
                 waitUntil(() -> newTagId >= 0 || lowOnTime()),
                 instant(() -> {
@@ -320,21 +318,23 @@ public class AutoShootSecond extends OpMode {
         limelight.stop();
     }
 
-    // Before we start watching, just record which tags are visible (shown in telemetry);
-    // after that, look for one of our alliance's tags.
-    private void updateTags() {
+    // Returns the first visible tag where isOurTag(id) is true, or -1. While autoRoutine() is
+    // waiting for a tag, the first one found is latched into newTagId.
+    private int updateTags() {
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid()) {
-            return;
+            return -1;
         }
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             int id = tag.getFiducialId();
-            if (!watchingForNewTag) {
-                knownTagIds.add(id);
-            } else if (newTagId < 0 && isOurTag(id)) {
-                newTagId = id;
+            if (isOurTag(id)) {
+                if (watchingForNewTag && newTagId < 0) {
+                    newTagId = id;
+                }
+                return id;
             }
         }
+        return -1;
     }
 
     @Override
@@ -352,16 +352,16 @@ public class AutoShootSecond extends OpMode {
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
-        leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
-        leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
+        flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
+        flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         telemetry.addData(
                 "Speed",
                 "target (%d), flower_left (%f)",
                 TurretVelocity,
-                leftflowerIntakeServo.getPosition());
+                flowerIntakeServo.getPosition());
         telemetry.update();
 
-        leftflowerIntakeServo.setPosition(flowerHome());
+        flowerIntakeServo.setPosition(flowerHome());
         launcher =hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
@@ -370,38 +370,12 @@ public class AutoShootSecond extends OpMode {
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.start();
-//        if (gamepad1.right_bumper) {
-//            long start = System.currentTimeMillis();
-//            while (System.currentTimeMillis() - start < 500) {
-//            }
-//            launcherTargetVelocity += 50;
-//            launcherMinVelocity += 50;
-//            telemetry.addData(
-//                    "Speed",
-//                    "target (%d), min (%d)",
-//                    launcherTargetVelocity,
-//                    launcherMinVelocity);
-//            telemetry.update();
-//        }
-//        if (gamepad1.right_trigger_pressed) {
-//            long start = System.currentTimeMillis();
-//            while (System.currentTimeMillis() - start < 500) {
-//            }
-//            launcherTargetVelocity += 50;
-//            launcherMinVelocity += 50;
-//            telemetry.addData(
-//                    "Speed",
-//                    "target (%d), min (%d)",
-//                    launcherTargetVelocity,
-//                    launcherMinVelocity);
-//            telemetry.update();
-//        }
     }
 
     @Override
     public void init_loop() {
-        updateTags();
-        telemetry.addData("Tags already visible", knownTagIds);
+        int id = updateTags();
+        telemetry.addData("Our tag in view", id >= 0 ? "yes, " + id : "no");
         telemetry.update();
     }
 
@@ -414,7 +388,7 @@ public class AutoShootSecond extends OpMode {
     @Override
     public void loop() {
         neoWindmill.setPower(0.4);
-        launcher.setVelocity(TurretVelocity);
+        launcher.setVelocity(shotVelocity());
         intake.setPower(1);
 
         follower.update();
@@ -427,13 +401,12 @@ public class AutoShootSecond extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
         telemetry.addData("Auto stage", autoStage);
         telemetry.addData("Time (s)", "%.1f", (System.currentTimeMillis() - startTime) / 1000.0);
-        telemetry.addData("Tags already visible", knownTagIds);
         telemetry.addData("New tag", newTagId >= 0
                 ? newTagId + " at " + tagSeenAtMs + "ms" + (tagSeenAtMs < EARLY_TAG_MS ? " (early: shoot twice)" : "")
                 : "none");
 
         if (launching) {
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(shotVelocity()))
                     <= Math.abs(TurretGap);
             // If the launcher still isn't at speed MaxBlockerWaitTime ms after blockerWaitFromMs
             // (first shot: tag seen; second shot: stage start), launch anyway.
@@ -446,7 +419,6 @@ public class AutoShootSecond extends OpMode {
                 neoWindmill.setPower(1);
             }
         }
-
         telemetry.update();
     }
 }

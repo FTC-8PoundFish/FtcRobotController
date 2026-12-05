@@ -11,12 +11,17 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.pedropathing.ivy.Command;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+
+import java.util.HashSet;
+import java.util.Set;
 
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.groups.Groups.race;
@@ -28,16 +33,19 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.GardenConfig.*;
 import static org.firstinspires.ftc.config.TurretConfig.*;
-import static org.firstinspires.ftc.config.LauncherConfig.*;
+import static org.firstinspires.ftc.config.TurretConfig.forward;
 
 /*
- * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
- *   0-6s  drive to shootPose and shoot the preloads
- *   6s    drive to the garden approach
- *   7s    drive into the garden and jiggle
- * After 6s, every loop also calls afterGarden(), where each subclass decides what to do
- * next (shoot again from a second pose, or park).
- * Tunables (SHOOT_HEADING, GARDEN_*) are in GardenConfig, tunable on FTC Dashboard.
+ * Shared part of the garden autos (SingleShot, Twice_The_Fun):
+ *   drive to shootPose, spin up, open the blocker when at speed (or after MaxBlockerWaitTime)
+ *   shoot for SHOOT_END_MS after the blocker opens, then drive to the garden approach
+ *   1s later drive into the garden and jiggle
+ * Hive tip: if the Limelight sees a tag 34-41 before the blocker opens, and after it opens
+ * that tag disappears or its angle changes by more than TIP_ANGLE_DEG (the hive tipped),
+ * shooting ends right away and the garden steps start then.
+ * Once shooting is over, every loop also calls afterGarden(), where each subclass decides
+ * what to do next (shoot again from a second pose, or park).
+ * Tunables (SHOOT_HEADING, GARDEN_*, TIP_*) are in GardenConfig, tunable on FTC Dashboard.
  */
 public abstract class GardenAutoBase extends OpMode {
     protected long startTime;
@@ -60,7 +68,7 @@ public abstract class GardenAutoBase extends OpMode {
     protected DcMotorEx launcher = null;
     private DcMotor intake = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
-    private Servo leftflowerIntakeServo = null;
+    private Servo flowerIntakeServo = null;
     // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
     protected Servo blocker = null;
     protected DcMotor neoWindmill = null;
@@ -70,6 +78,44 @@ public abstract class GardenAutoBase extends OpMode {
     protected String phase = "waiting for start";
 
     private GoBildaPinpointDriver odo;
+
+    // Shooting lasts SHOOT_END_MS from when the blocker first opens; a hive tip ends it
+    // earlier. The garden approach starts at gardenStartMs, the drive into the garden 1s later.
+    // Until the blocker opens, gardenStartMs is NOT_YET (far in the future).
+    private static final long SHOOT_END_MS = 3_000;
+    private static final long NOT_YET = Long.MAX_VALUE / 2;  // /2 so "+ GARDEN_APPROACH_MS" can't overflow
+    private static final long GARDEN_APPROACH_MS = 1_000;
+    private long gardenStartMs = NOT_YET;
+
+    // Hive tip detection with the Limelight (AprilTag pipeline, same as AutoShootSecond).
+    private static final int APRILTAG_PIPELINE = 1;
+    private static final int TIP_TAG_MIN = 34, TIP_TAG_MAX = 41;
+    private Limelight3A limelight;
+    private int tipTagId = -1;            // the tag we track, -1 until one is seen
+    private boolean tagVisible = false;   // tipTagId seen this loop
+    private double tagTx, tagTy;          // its angles this loop (degrees)
+    private double baseTx, baseTy;        // its angles just before the blocker opened
+    private boolean blockerOpened = false;
+    private boolean hiveTipped = false;
+
+    // True if a tag 34-41 was seen before shooting and the hive did NOT tip by the time we
+    // left for the garden. (Tip checks stop when shooting ends, so this is fixed after that.)
+    protected boolean tagSeenAndNoTip() {
+        return tipTagId >= 0 && !hiveTipped;
+    }
+
+    // Straight from the garden to park would cut through the middle garden, so first drive
+    // to (x - 30, GARDEN_AROUND_Y), then over to park.
+    protected Command parkAroundGarden() {
+        Pose here = follower.pose();
+        Pose from = p.of(here.x(), here.y(), Math.toDegrees(here.heading()));
+        Pose around = p.of(here.x() - 30, GARDEN_AROUND_Y, 0);
+        return sequential(
+                follow(follower, line(from, around).linear(from, around)),
+                follow(follower, line(around, park).linear(around, park)));
+    }
+    private long tipSinceMs = -1;         // when the tip condition started, -1 = not now
+    private String tipStatus = "no tag 34-41 seen";
 
     /**
      * Called every loop once the 6s shooting window is over, after the shared garden
@@ -127,6 +173,92 @@ public abstract class GardenAutoBase extends OpMode {
     @Override
     public void stop() {
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        limelight.stop();
+    }
+
+    // The hive tags (34-41) the Limelight sees right now, for later checks (Twice_The_Fun).
+    protected Set<Integer> visibleHiveTags() {
+        Set<Integer> ids = new HashSet<>();
+        LLResult result = limelight.getLatestResult();
+        if (result == null || !result.isValid()) {
+            return ids;
+        }
+        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+            int id = tag.getFiducialId();
+            if (id >= TIP_TAG_MIN && id <= TIP_TAG_MAX) {
+                ids.add(id);
+            }
+        }
+        return ids;
+    }
+
+    // Reads the Limelight: picks the first tag 34-41 to track, then each loop records
+    // whether that tag is visible and its tx / ty.
+    private void updateTag() {
+        tagVisible = false;
+        LLResult result = limelight.getLatestResult();
+        if (result == null || !result.isValid()) {
+            return;
+        }
+        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+            int id = tag.getFiducialId();
+            if (id < TIP_TAG_MIN || id > TIP_TAG_MAX) {
+                continue;
+            }
+            if (tipTagId < 0) {
+                tipTagId = id;
+            }
+            if (id == tipTagId) {
+                tagVisible = true;
+                tagTx = tag.getTargetXDegrees();
+                tagTy = tag.getTargetYDegrees();
+                return;
+            }
+        }
+    }
+
+    // Called every shooting loop. Before the blocker opens, keeps the tag's angles as the
+    // baseline. After it opens, if the tag is gone or has moved more than TIP_ANGLE_DEG for
+    // TIP_CONFIRM_MS in a row, the hive tipped: end shooting now.
+    private void checkHiveTip(long elapsed) {
+        if (tipTagId < 0) {
+            return;  // no tag seen before shooting: keep the normal timing
+        }
+        if (hiveTipped) {
+            // Already decided. Must not set gardenStartMs again: re-setting it to "now"
+            // every loop meant elapsed > gardenStartMs was never true, so the robot never
+            // left for the garden.
+            return;
+        }
+        if (!blockerOpened) {
+            if (tagVisible) {
+                baseTx = tagTx;
+                baseTy = tagTy;
+                tipStatus = String.format("tag %d baseline tx %.1f ty %.1f", tipTagId, baseTx, baseTy);
+            }
+            return;
+        }
+        String reason = null;
+        if (!tagVisible) {
+            reason = "tag " + tipTagId + " gone";
+        } else if (Math.abs(tagTx - baseTx) > TIP_ANGLE_DEG || Math.abs(tagTy - baseTy) > TIP_ANGLE_DEG) {
+            reason = String.format("tag %d moved (tx %.1f->%.1f, ty %.1f->%.1f)",
+                    tipTagId, baseTx, tagTx, baseTy, tagTy);
+        }
+        if (reason == null) {
+            tipSinceMs = -1;
+            tipStatus = String.format("tag %d steady (tx %.1f, ty %.1f)", tipTagId, tagTx, tagTy);
+            return;
+        }
+        if (tipSinceMs < 0) {
+            tipSinceMs = elapsed;
+        }
+        tipStatus = reason + " for " + (elapsed - tipSinceMs) + "ms";
+        if (elapsed - tipSinceMs >= TIP_CONFIRM_MS) {
+            gardenStartMs = elapsed;
+            tipStatus = "HIVE TIPPED at " + elapsed + "ms: " + reason;
+            hiveTipped = true;
+        }
     }
 
     @Override
@@ -139,9 +271,9 @@ public abstract class GardenAutoBase extends OpMode {
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
         // Flower setup, copied from DriveTest; start at the base (home) position.
-        leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
-        leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
-        leftflowerIntakeServo.setPosition(flowerHome());
+        flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
+        flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
+        flowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
@@ -151,6 +283,18 @@ public abstract class GardenAutoBase extends OpMode {
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight.setPollRateHz(100);
+        limelight.pipelineSwitch(APRILTAG_PIPELINE);
+        limelight.start();
+    }
+
+    @Override
+    public void init_loop() {
+        updateTag();
+        telemetry.addData("Hive tag 34-41", tagVisible
+                ? String.format("%d, tx %.1f, ty %.1f", tipTagId, tagTx, tagTy) : "not in view");
+        telemetry.update();
     }
 
     @Override
@@ -189,7 +333,13 @@ public abstract class GardenAutoBase extends OpMode {
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Follower Mode", follower.mode());
 
-        if (elapsed > 5_000) {
+        if (!launch_Done) {
+            updateTag();
+            checkHiveTip(elapsed);
+        }
+        telemetry.addData("Hive tip", tipStatus);
+
+        if (elapsed >= gardenStartMs) {
             launcher.setVelocity(0);
             neoWindmill.setPower(0);
             launcher.setPower(0);
@@ -200,7 +350,7 @@ public abstract class GardenAutoBase extends OpMode {
                 schedule(follow(follower, toGardenAproach()));
             }
             // Checked every loop (not just once above) so it actually fires on time.
-            if (!stopped && elapsed > 6_000) {
+            if (!stopped && elapsed > gardenStartMs + GARDEN_APPROACH_MS) {
                 stopped = true;
                 phase = "driving into garden";
                 Constants.foresightConfig.maxPathSpeed.set(1.0);
@@ -217,10 +367,19 @@ public abstract class GardenAutoBase extends OpMode {
             phase = "shooting";
             boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
                     <= Math.abs(TurretGap);
-            if (atSpeed) {
-                telemetry.addLine("Blocker Opening");
+            // Shooting starts at PLAY, so if the launcher still isn't at speed
+            // MaxBlockerWaitTime ms after PLAY, shoot anyway.
+            boolean waitedLongEnough = elapsed >= MaxBlockerWaitTime;
+            if (atSpeed || waitedLongEnough) {
+                telemetry.addLine(atSpeed ? "Blocker Opening"
+                        : "Blocker Opening (not at speed, waited " + elapsed + "ms)");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
+                if (!blockerOpened) {
+                    // First time open: shoot for SHOOT_END_MS from now (unless the hive tips).
+                    blockerOpened = true;
+                    gardenStartMs = elapsed + SHOOT_END_MS;
+                }
             }
         }
         telemetry.update();

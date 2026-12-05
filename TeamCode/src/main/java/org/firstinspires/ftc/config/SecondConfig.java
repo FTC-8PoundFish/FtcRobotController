@@ -36,7 +36,7 @@ public class SecondConfig {
 
     // At the flower, holong to wait after lowering the flower intake before the jiggle
     // starts, so it's fully down first. Read when the flower starts lowering.
-    public static int SECOND_FLOWER_DOWN_MS = 500;
+    public static int SECOND_FLOWER_DOWN_MS = 1500;
 
     // After reaching the flower, rock once to shake balls into the intake: drive forward
     // SECOND_JIGGLE_INCHES, stop there for SECOND_JIGGLE_STOP_MS, then drive back.
