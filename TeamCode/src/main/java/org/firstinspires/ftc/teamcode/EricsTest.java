@@ -44,7 +44,7 @@ public class EricsTest extends OpMode {
     // Turret gearing: 2.75 servo rotations per turret rotation
     private static final double TICKS_PER_REV = 0.55;
 
-    private static final double TURRET_CENTER = 0.786;
+    private static final double TURRET_CENTER = 0.774;
 
     // Hive locations
     protected final PoseFactory p = PoseFactory.degrees();
