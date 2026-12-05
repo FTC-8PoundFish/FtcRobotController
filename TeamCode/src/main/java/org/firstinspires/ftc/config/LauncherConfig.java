@@ -30,13 +30,15 @@ public class LauncherConfig {
     public static int autoLauncherGap = DEFAULT_AUTO_LAUNCHER_GAP;
 
     // NewGen only: target launcher velocity for nectar. Not wired into any OpMode yet.
-    // How many inches AutoShootFirst and AutoShootGarden drive forward from startPose to shootPose. 0 is
+    // How many inches AutoShootFirst and AutoShootGarden drive forward from startPose to shootPose.
+    // 0 is
     // allowed (shoot from startPose). Read when INIT is pressed.
     public static int forward = 0;
 
-
     public static int launcherTargetVelocity() {
-        return launcherTargetVelocity != 0 ? launcherTargetVelocity : DEFAULT_LAUNCHER_TARGET_VELOCITY;
+        return launcherTargetVelocity != 0
+                ? launcherTargetVelocity
+                : DEFAULT_LAUNCHER_TARGET_VELOCITY;
     }
 
     public static int launcherGap() {
@@ -48,7 +50,9 @@ public class LauncherConfig {
     }
 
     public static int autoLauncherTargetVelocity() {
-        return autoLauncherTargetVelocity != 0 ? autoLauncherTargetVelocity : DEFAULT_AUTO_LAUNCHER_TARGET_VELOCITY;
+        return autoLauncherTargetVelocity != 0
+                ? autoLauncherTargetVelocity
+                : DEFAULT_AUTO_LAUNCHER_TARGET_VELOCITY;
     }
 
     public static int autoLauncherGap() {

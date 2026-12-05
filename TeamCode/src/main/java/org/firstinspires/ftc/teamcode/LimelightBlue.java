@@ -4,5 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 @TeleOp(name = "LimelightBlue", group = "Test")
 public class LimelightBlue extends LimelightAimBase {
-    public LimelightBlue() { super(false); }
+    public LimelightBlue() {
+        super(false);
+    }
 }

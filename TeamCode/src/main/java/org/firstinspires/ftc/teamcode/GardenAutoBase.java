@@ -1,42 +1,41 @@
 package org.firstinspires.ftc.teamcode;
-import com.pedropathing.follower.Follower;
 
+import static com.pedropathing.api.Paths.*;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.lazy;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.race;
+import static com.pedropathing.ivy.groups.Groups.repeat;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
+import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_DRIVE_MAX_MS;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_HALF_MS;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_INCHES;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
+import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
+import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
+import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
+import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
+import static org.firstinspires.ftc.config.LauncherConfig.forward;
+import static org.firstinspires.ftc.config.TurretConfig.*;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.pedropathing.api.PoseFactory;
-import com.pedropathing.math.Pose;
-import static com.pedropathing.api.Paths.*;
-import com.pedropathing.paths.Path;
-import com.pedropathing.ivy.Scheduler;
-import static com.pedropathing.ivy.Scheduler.schedule;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import com.pedropathing.ivy.Command;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
-import static com.pedropathing.ivy.groups.Groups.sequential;
-import static com.pedropathing.ivy.groups.Groups.race;
-import static com.pedropathing.ivy.groups.Groups.repeat;
-import static com.pedropathing.ivy.commands.Commands.instant;
-import static com.pedropathing.ivy.commands.Commands.lazy;
-import static com.pedropathing.ivy.commands.Commands.waitMs;
-import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
-import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.forward;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_DRIVE_MAX_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_HALF_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_INCHES;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
-import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
-import static org.firstinspires.ftc.config.TurretConfig.*;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -55,12 +54,12 @@ public abstract class GardenAutoBase extends OpMode {
     private boolean stopped = false;
     protected Follower follower;
     protected final PoseFactory p = PoseFactory.degrees();
-    private final Pose shootPose = p.of(144-forward, 48, shootHeadingUsed);
+    private final Pose shootPose = p.of(144 - forward, 48, shootHeadingUsed);
 
     private final Pose startPose = p.of(144, 48, 0);
     protected final Pose park = p.of(GARDEN_PARK_X, GARDEN_PARK_Y, 0);
-    protected final Pose gardenPose = p.of(144,0,0);
-    private final Pose gardenAproach = p.of(130,0,0);
+    protected final Pose gardenPose = p.of(144, 0, 0);
+    private final Pose gardenAproach = p.of(130, 0, 0);
 
     // shootPose is set when INIT is pressed, so change SHOOT_HEADING or forward on the
     // dashboard before INIT.
@@ -80,17 +79,19 @@ public abstract class GardenAutoBase extends OpMode {
     private GoBildaPinpointDriver odo;
 
     /**
-     * Called every loop once the 6s shooting window is over, after the shared garden
-     * steps. elapsedMs is the time since PLAY.
+     * Called every loop once the 6s shooting window is over, after the shared garden steps.
+     * elapsedMs is the time since PLAY.
      */
     protected abstract void afterGarden(long elapsedMs);
 
-    private Path toGardenAproach(){
-        return line(shootPose,gardenAproach).linear(shootPose, gardenAproach);
+    private Path toGardenAproach() {
+        return line(shootPose, gardenAproach).linear(shootPose, gardenAproach);
     }
-    private Path toGarden(){
-        return line(gardenAproach,gardenPose).linear(gardenAproach,gardenPose);
+
+    private Path toGarden() {
+        return line(gardenAproach, gardenPose).linear(gardenAproach, gardenPose);
     }
+
     private Path startToShoot() {
         return line(startPose, shootPose).linear(startPose, shootPose);
     }
@@ -101,8 +102,8 @@ public abstract class GardenAutoBase extends OpMode {
 
     // Cancel whatever command is running, stop the drivetrain, and start the given command.
     protected void switchTo(Command command) {
-        Scheduler.reset();  // cancel whatever command is still running
-        follower.stop();    // and stop the drivetrain from following its path
+        Scheduler.reset(); // cancel whatever command is still running
+        follower.stop(); // and stop the drivetrain from following its path
         schedule(command);
     }
 
@@ -119,22 +120,25 @@ public abstract class GardenAutoBase extends OpMode {
         Pose here = follower.pose();
         double heading = here.heading();
         Pose anchor = p.of(here.x(), here.y(), Math.toDegrees(heading));
-        Pose back = p.of(
-                here.x() - GARDEN_JIGGLE_INCHES * Math.cos(heading),
-                here.y() - GARDEN_JIGGLE_INCHES * Math.sin(heading),
-                Math.toDegrees(heading));
+        Pose back =
+                p.of(
+                        here.x() - GARDEN_JIGGLE_INCHES * Math.cos(heading),
+                        here.y() - GARDEN_JIGGLE_INCHES * Math.sin(heading),
+                        Math.toDegrees(heading));
         return repeat(
                 sequential(
-                        race(follow(follower, line(anchor, back).linear(anchor, back)),
+                        race(
+                                follow(follower, line(anchor, back).linear(anchor, back)),
                                 waitMs(GARDEN_JIGGLE_HALF_MS)),
-                        race(follow(follower, line(back, anchor).linear(back, anchor)),
+                        race(
+                                follow(follower, line(back, anchor).linear(back, anchor)),
                                 waitMs(GARDEN_JIGGLE_HALF_MS))),
                 GARDEN_JIGGLE_TIMES);
     }
 
     @Override
     public void stop() {
-        OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.autonomousEndPose = follower.pose(); // saves your position in that file
     }
 
     @Override
@@ -152,9 +156,10 @@ public abstract class GardenAutoBase extends OpMode {
         leftflowerIntakeServo.setPosition(flowerHome());
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setPosition(BlockerBase);
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
     }
@@ -186,10 +191,17 @@ public abstract class GardenAutoBase extends OpMode {
         long elapsed = System.currentTimeMillis() - startTime;
         telemetry.addData("Phase", phase);
         telemetry.addData("Time (s)", "%.1f", elapsed / 1000.0);
-        telemetry.addData("Launcher", "target %d, min %d, actual %.0f",
-                autoLauncherTargetVelocity(), autoLauncherMinVelocity(), launcher.getVelocity());
-        telemetry.addData("Shoot heading (deg)", "using %d (dashboard now %d)",
-                shootHeadingUsed, SHOOT_HEADING);
+        telemetry.addData(
+                "Launcher",
+                "target %d, min %d, actual %.0f",
+                autoLauncherTargetVelocity(),
+                autoLauncherMinVelocity(),
+                launcher.getVelocity());
+        telemetry.addData(
+                "Shoot heading (deg)",
+                "using %d (dashboard now %d)",
+                shootHeadingUsed,
+                SHOOT_HEADING);
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));

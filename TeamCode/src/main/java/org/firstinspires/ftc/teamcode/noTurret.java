@@ -33,7 +33,13 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
-
+import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
+import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
+import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
+import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
+import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
+import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
+import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -44,16 +50,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
-import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
-import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
-import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
-import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
-import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
-import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
-
-
 
 /*
  * Same as DriveTest ("Driving"), but with no Limelight at all: no camera setup and no
@@ -84,7 +80,7 @@ public class noTurret extends OpMode {
     private static final double FLOWER_LONG_PRESS_SEC = 0.4;
     // Slow flower speed while long-pressed: servo position change per second.
     private static final double FLOWER_MANUAL_PER_SEC = 0.1;
-    private double flowerPressedSince = -1;   // runtime when the press started, -1 = not pressed
+    private double flowerPressedSince = -1; // runtime when the press started, -1 = not pressed
     private boolean flowerPressedDown = false; // true = dpad_down press, false = dpad_up
     private double loopDt = 0;
 
@@ -98,14 +94,10 @@ public class noTurret extends OpMode {
     private static final double STICK_DEADBAND = 0.05;
     private double lastLoopTime = -1;
 
-
     private Follower follower;
 
-
     @Override
-    public void start(){
-    }
-
+    public void start() {}
 
     @Override
     public void init() {
@@ -134,9 +126,14 @@ public class noTurret extends OpMode {
 
         flowerIntakeServo.setPosition(flowerPos);
         // Debug: confirm the flower servo was found and got its starting position.
-        telemetry.addData("Flower init", "home %.3f, +90 %.3f, getPosition %.3f, port %d, %s",
-                flowerHome(), flower90Deg(), flowerIntakeServo.getPosition(),
-                flowerIntakeServo.getPortNumber(), flowerIntakeServo.getConnectionInfo());
+        telemetry.addData(
+                "Flower init",
+                "home %.3f, +90 %.3f, getPosition %.3f, port %d, %s",
+                flowerHome(),
+                flower90Deg(),
+                flowerIntakeServo.getPosition(),
+                flowerIntakeServo.getPortNumber(),
+                flowerIntakeServo.getConnectionInfo());
         follower = Constants.create(hardwareMap);
 
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -157,17 +154,17 @@ public class noTurret extends OpMode {
         backRight.setZeroPowerBehavior(FLOAT);
         intake.setZeroPowerBehavior(BRAKE);
 
-
         // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
-        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for
+        // heading
         follower.setPose(cornerPose);
-
     }
 
     @Override
@@ -204,10 +201,10 @@ public class noTurret extends OpMode {
     private void handleTurret() {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
-        if (turretUp && !turretDown && turretPos<0.5){
+        if (turretUp && !turretDown && turretPos < 0.5) {
             turretPos += 0.15;
         }
-        if (!turretUp && turretDown && turretPos>0.25){
+        if (!turretUp && turretDown && turretPos > 0.25) {
             turretPos -= 0.15;
         }
         telemetry.addData("PosNow", turret.getPosition());
@@ -221,8 +218,8 @@ public class noTurret extends OpMode {
 
         // Holding y with both sticks centered rocks the robot forward and back (see
         // RobotRocker). Any stick input takes over, so normal driving always wins.
-        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
-                && deadband(gamepad1.right_stick_y) == 0;
+        boolean sticksCentered =
+                drive == 0 && strafe == 0 && turn == 0 && deadband(gamepad1.right_stick_y) == 0;
         boolean rocking = gamepad1.y && sticksCentered;
         double rock = rocker.drive(rocking);
         if (rocking) {
@@ -230,10 +227,10 @@ public class noTurret extends OpMode {
         }
 
         double[] speeds = {
-                (drive + strafe + turn),
-                (drive - strafe - turn),
-                (drive - strafe + turn),
-                (drive + strafe - turn)
+            (drive + strafe + turn),
+            (drive - strafe - turn),
+            (drive - strafe + turn),
+            (drive + strafe - turn)
         };
 
         // If any wheel is over 1, scale them all down by the largest magnitude.
@@ -285,7 +282,7 @@ public class noTurret extends OpMode {
     private void handleFlower() {
         boolean down = gamepad1.dpad_down;
         boolean up = gamepad1.dpad_up;
-        boolean pressed = down != up;  // ignore both held at once
+        boolean pressed = down != up; // ignore both held at once
         double now = getRuntime();
 
         if (pressed) {
@@ -299,7 +296,8 @@ public class noTurret extends OpMode {
                 if (dir == 0) dir = 1;
                 double step = FLOWER_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
                 setFlower(flowerPos + (flowerPressedDown ? dir : -dir) * step);
-                lastFlowerAction = flowerPressedDown ? "dpad_down held: moving" : "dpad_up held: moving";
+                lastFlowerAction =
+                        flowerPressedDown ? "dpad_down held: moving" : "dpad_up held: moving";
                 lastFlowerActionTime = now;
             }
         } else if (flowerPressedSince >= 0) {
@@ -308,7 +306,8 @@ public class noTurret extends OpMode {
                 // Short click: old behavior.
                 if (flowerPressedDown) {
                     setFlower(flowerHome() + flower90Deg());
-                    lastFlowerAction = "dpad_down click: home + 90: " + (flowerHome() + flower90Deg());
+                    lastFlowerAction =
+                            "dpad_down click: home + 90: " + (flowerHome() + flower90Deg());
                 } else {
                     setFlower(flowerHome());
                     lastFlowerAction = "dpad_up click: home: " + flowerHome();
@@ -320,18 +319,31 @@ public class noTurret extends OpMode {
             flowerPressedSince = -1;
         }
         // Shown every loop so the last action stays on screen after the button is released.
-        telemetry.addData("Flower", "%s, pos %.3f (%.1fs ago)", lastFlowerAction, flowerPos,
+        telemetry.addData(
+                "Flower",
+                "%s, pos %.3f (%.1fs ago)",
+                lastFlowerAction,
+                flowerPos,
                 lastFlowerActionTime < 0 ? 0 : getRuntime() - lastFlowerActionTime);
         // Debug: what the servo was last told, and whether the dpad presses are seen.
-        telemetry.addData("Flower debug", "getPosition %.3f, dpad_up %b, dpad_down %b, held %.2fs",
-                flowerIntakeServo.getPosition(), up, down,
+        telemetry.addData(
+                "Flower debug",
+                "getPosition %.3f, dpad_up %b, dpad_down %b, held %.2fs",
+                flowerIntakeServo.getPosition(),
+                up,
+                down,
                 flowerPressedSince < 0 ? 0 : now - flowerPressedSince);
     }
 
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
     // releasing R1 stops the launcher and closes the blocker.
     void launch() {
-        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
+        String speed =
+                launcher.getVelocity()
+                        + ":"
+                        + TurretVelocity
+                        + ": "
+                        + (Math.abs(TurretVelocity) - Math.abs(TurretGap));
         telemetry.addData("Launcher Speed", speed);
         if (gamepad1.right_bumper) {
             if (rightBumperHeldSince < 0) {
@@ -344,10 +356,11 @@ public class noTurret extends OpMode {
             //   1. launcher speed is within TurretGap of TurretVelocity
             //   2. R1 has been held for at least MaxBlockerWaitTime ms
             //   3. X is pressed (manual override)
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
-                    <= Math.abs(TurretGap);
-            boolean waitedLongEnough = System.currentTimeMillis() - rightBumperHeldSince
-                    >= MaxBlockerWaitTime;
+            boolean atSpeed =
+                    Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+                            <= Math.abs(TurretGap);
+            boolean waitedLongEnough =
+                    System.currentTimeMillis() - rightBumperHeldSince >= MaxBlockerWaitTime;
             if (atSpeed || waitedLongEnough || gamepad1.x) {
                 telemetry.addLine("Blocker Opening");
                 blocker.setPosition(BlockerOpen);

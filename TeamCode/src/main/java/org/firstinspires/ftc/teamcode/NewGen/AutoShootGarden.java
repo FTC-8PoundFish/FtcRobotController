@@ -8,7 +8,6 @@ import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelo
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-
 import org.firstinspires.ftc.teamcode.GardenAutoBase;
 
 /*
@@ -19,7 +18,7 @@ import org.firstinspires.ftc.teamcode.GardenAutoBase;
  */
 @Autonomous(name = "Twice_The_Fun - NewGen", group = "OpMode")
 public class AutoShootGarden extends GardenAutoBase {
-    private final Pose seccondPose = p.of(32,34,216);
+    private final Pose seccondPose = p.of(32, 34, 216);
 
     private boolean boom = false;
     private boolean kaboom = false;
@@ -27,6 +26,7 @@ public class AutoShootGarden extends GardenAutoBase {
     private Path GardenToSecond() {
         return line(gardenPose, seccondPose).linear(gardenPose, seccondPose);
     }
+
     private Path park() {
         return line(seccondPose, park).linear(seccondPose, park);
     }

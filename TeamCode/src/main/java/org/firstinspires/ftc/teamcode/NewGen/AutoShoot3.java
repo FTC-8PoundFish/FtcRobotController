@@ -29,7 +29,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.WindmillFeeder;
@@ -55,14 +54,14 @@ public class AutoShoot3 extends OpMode {
     private boolean stopped = false;
     protected Follower follower;
     protected final PoseFactory p = PoseFactory.degrees();
-    private final Pose shootPose = p.of(144-forward, 48, shootHeadingUsed);
-    private final Pose flower = p.of(144,54,90);
-    private final Pose flower2 = p.of(0,45,180);
+    private final Pose shootPose = p.of(144 - forward, 48, shootHeadingUsed);
+    private final Pose flower = p.of(144, 54, 90);
+    private final Pose flower2 = p.of(0, 45, 180);
     private final Pose startPose = p.of(144, 48, 0);
-    private final Pose secondShot = p.of(32,34,216);
+    private final Pose secondShot = p.of(32, 34, 216);
 
     protected final Pose park = p.of(GARDEN_PARK_X, GARDEN_PARK_Y, 0);
-//    private final Pose flower = p.of(130,0,0);
+    //    private final Pose flower = p.of(130,0,0);
 
     // shootPose is set when INIT is pressed, so change SHOOT_HEADING or forward on the
     // dashboard before INIT.
@@ -85,36 +84,41 @@ public class AutoShoot3 extends OpMode {
     protected WindmillFeeder windmillFeeder;
 
     /**
-     * Called every loop once the 6s shooting window is over, after the shared garden
-     * steps. elapsedMs is the time since PLAY.
+     * Called every loop once the 6s shooting window is over, after the shared garden steps.
+     * elapsedMs is the time since PLAY.
      */
-
-    private Path toFlower(){
-        return line(shootPose,flower).linear(shootPose, flower);
+    private Path toFlower() {
+        return line(shootPose, flower).linear(shootPose, flower);
     }
+
     private Path startToShoot() {
 
         return line(startPose, shootPose).linear(startPose, shootPose);
     }
-    private Path secondShot(){
-        return line(flower,secondShot).linear(flower,secondShot);
+
+    private Path secondShot() {
+        return line(flower, secondShot).linear(flower, secondShot);
     }
-    private Path flower2(){
-        return line(secondShot,flower2).linear(secondShot,flower2);
+
+    private Path flower2() {
+        return line(secondShot, flower2).linear(secondShot, flower2);
     }
-    private Path shoot3(){
-        return line(flower2,secondShot).linear(flower2,secondShot);
+
+    private Path shoot3() {
+        return line(flower2, secondShot).linear(flower2, secondShot);
     }
-    private Path parking(){
-        return line(secondShot,park).linear(secondShot,park);
+
+    private Path parking() {
+        return line(secondShot, park).linear(secondShot, park);
     }
 
     private static boolean samePose(Pose a, Pose b) {
         return a.x() == b.x() && a.y() == b.y() && a.heading() == b.heading();
     }
+
     @Override
     public void stop() {
-        OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.autonomousEndPose = follower.pose(); // saves your position in that file
     }
 
     @Override
@@ -134,9 +138,10 @@ public class AutoShoot3 extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
         leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
@@ -175,10 +180,17 @@ public class AutoShoot3 extends OpMode {
         long elapsed = System.currentTimeMillis() - startTime;
         telemetry.addData("Phase", phase);
         telemetry.addData("Time (s)", "%.1f", elapsed / 1000.0);
-        telemetry.addData("Launcher", "target %d, min %d, actual %.0f",
-                autoLauncherTargetVelocity(), autoLauncherMinVelocity(), launcher.getVelocity());
-        telemetry.addData("Shoot heading (deg)", "using %d (dashboard now %d)",
-                shootHeadingUsed, SHOOT_HEADING);
+        telemetry.addData(
+                "Launcher",
+                "target %d, min %d, actual %.0f",
+                autoLauncherTargetVelocity(),
+                autoLauncherMinVelocity(),
+                launcher.getVelocity());
+        telemetry.addData(
+                "Shoot heading (deg)",
+                "using %d (dashboard now %d)",
+                shootHeadingUsed,
+                SHOOT_HEADING);
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
@@ -214,17 +226,17 @@ public class AutoShoot3 extends OpMode {
                 windmillFeeder.stop();
             }
         }
-        if (elapsed>8_000){
-            if (!flower_Done){
-                flower_Done=true;
+        if (elapsed > 8_000) {
+            if (!flower_Done) {
+                flower_Done = true;
                 rightFlowerIntakeServo.setPosition(flowerHome());
                 leftflowerIntakeServo.setPosition(flowerHome());
                 schedule(follow(follower, secondShot()));
                 shot2 = true;
             }
         }
-        if (shot2){
-            shot2=false;
+        if (shot2) {
+            shot2 = false;
             launcher.setVelocity(launcherTargetVelocity);
             waitMs(4_500);
             double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
@@ -233,8 +245,8 @@ public class AutoShoot3 extends OpMode {
             schedule(follow(follower, flower2()));
             flower_2 = true;
         }
-        if (flower_2){
-            flower_2=false;
+        if (flower_2) {
+            flower_2 = false;
             schedule(follow(follower, shoot3()));
             waitMs(4_500);
             schedule(follow(follower, (parking())));

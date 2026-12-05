@@ -33,19 +33,18 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
+import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
+import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
 
 /*
  * Same as DriveTest ("Driving"), but with no Limelight at all: no camera setup and no
@@ -53,7 +52,7 @@ import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
  *
  * Launcher speeds come from LauncherConfig (tunable on FTC Dashboard).
  */
-//@TeleOp(name = "noLimelight", group = "OpMode")
+// @TeleOp(name = "noLimelight", group = "OpMode")
 public class noLimelight extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
@@ -65,8 +64,8 @@ public class noLimelight extends OpMode {
     double flowerPos;
     protected final PoseFactory p = PoseFactory.degrees();
     // Where the turret aims. dpad_right toggles it between these two.
-    private final Pose hiveA = p.of(82,82,0);
-    private final Pose hiveB = p.of(82,49,0);
+    private final Pose hiveA = p.of(82, 82, 0);
+    private final Pose hiveB = p.of(82, 49, 0);
     private Pose Hive = hiveA;
     // For detecting a new dpad_right press (down this loop, up last loop).
     private boolean squareWasDown = false;
@@ -117,11 +116,8 @@ public class noLimelight extends OpMode {
     private double hiveHeading;
     private Follower follower;
 
-
     @Override
-    public void start(){
-    }
-
+    public void start() {}
 
     @Override
     public void init() {
@@ -169,17 +165,17 @@ public class noLimelight extends OpMode {
         backRight.setZeroPowerBehavior(FLOAT);
         intake.setZeroPowerBehavior(BRAKE);
 
-
         // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
-        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for
+        // heading
         follower.setPose(cornerPose);
-
     }
 
     @Override
@@ -196,14 +192,15 @@ public class noLimelight extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
         telemetry.update();
         double[] speeds = {
-                (drive + strafe + turn),
-                (drive - strafe - turn),
-                (drive - strafe + turn),
-                (drive + strafe - turn)
+            (drive + strafe + turn),
+            (drive - strafe - turn),
+            (drive - strafe + turn),
+            (drive + strafe - turn)
         };
         if (gamepad1.dpad_left) {
             Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians
+            // for heading
             follower.setPose(cornerPose); // overrides our pose
         }
         follower.update();
@@ -214,28 +211,26 @@ public class noLimelight extends OpMode {
             return;
         }
 
-
-
         // Holding y with both sticks centered rocks the robot forward and back (see
         // RobotRocker). Any stick input takes over, so normal driving always wins.
-        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
-                && deadband(gamepad1.right_stick_y) == 0;
+        boolean sticksCentered =
+                drive == 0 && strafe == 0 && turn == 0 && deadband(gamepad1.right_stick_y) == 0;
         boolean rocking = gamepad1.y && sticksCentered;
         double rock = rocker.drive(rocking);
         if (rocking) {
             drive = rock;
         }
         launch();
-        if (gamepad1.right_trigger_pressed){
+        if (gamepad1.right_trigger_pressed) {
             intake.setPower(-1);
             neoWindmill.setPower(-1);
             stopIntake = true;
         }
-        if (stopIntake&&!gamepad1.right_trigger_pressed){
+        if (stopIntake && !gamepad1.right_trigger_pressed) {
             intake.setPower(0);
             neoWindmill.setPower(0.6);
         }
-        if (gamepad1.left_trigger_pressed){
+        if (gamepad1.left_trigger_pressed) {
             stopIntake = false;
             intake.setPower(1);
             neoWindmill.setPower(0.6);
@@ -246,16 +241,14 @@ public class noLimelight extends OpMode {
         }
         // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side).
         if (gamepad1.dpad_down || gamepad1.dpad_up) {
-            if (gamepad1.dpad_down){
+            if (gamepad1.dpad_down) {
                 flowerPos = flowerHome() + flower90Deg();
-            } else if (gamepad1.dpad_up){
+            } else if (gamepad1.dpad_up) {
                 flowerPos = flowerHome();
             }
             flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
             leftflowerIntakeServo.setPosition(flowerPos);
         }
-
-
 
         // Loop through all values in the speeds[] array and find the greatest
         // *magnitude*.  Not the greatest velocity.
@@ -279,7 +272,7 @@ public class noLimelight extends OpMode {
         telemetry.addData("Hive", "(%.0f, %.0f) - dpad_right to switch", Hive.x(), Hive.y());
         boolean turretTurn = gamepad1.circle && !circleWasDown;
         circleWasDown = gamepad1.circle;
-        if (turretTurn){
+        if (turretTurn) {
             aimTurret();
         }
         // The turret aim (aimTurret()) is started by pressing R1 together with the launcher; see
@@ -298,9 +291,9 @@ public class noLimelight extends OpMode {
         if (gamepad1.right_bumper) {
             aimTurret();
         }
-        telemetry.addData("Turret pos", "%.3f (center %.3f) - R1 up / R2 down",
-                turretPos, TURRET_CENTER);
-        telemetry.addData("PosNow",turret.getPosition());
+        telemetry.addData(
+                "Turret pos", "%.3f (center %.3f) - R1 up / R2 down", turretPos, TURRET_CENTER);
+        telemetry.addData("PosNow", turret.getPosition());
 
         // apply the calculated values to the motors.
         frontLeft.setPower(speeds[0]);
@@ -348,9 +341,14 @@ public class noLimelight extends OpMode {
         double rel = toHive - heading;
         double relDeg = Math.toDegrees(Math.atan2(Math.sin(rel), Math.cos(rel)));
         setTurret(TURRET_CENTER + relDeg * TURRET_POS_PER_DEG);
-        telemetry.addData("Turret aim", "to Hive %.1f, heading %.1f, turret %.1f deg, pos %.3f",
-                Math.toDegrees(toHive), Math.toDegrees(heading), relDeg, turretPos);
-        aimingTurret = false;  // done
+        telemetry.addData(
+                "Turret aim",
+                "to Hive %.1f, heading %.1f, turret %.1f deg, pos %.3f",
+                Math.toDegrees(toHive),
+                Math.toDegrees(heading),
+                relDeg,
+                turretPos);
+        aimingTurret = false; // done
     }
 
     // Send a position to the turret, kept inside the servo's 0..1 range.
@@ -389,12 +387,12 @@ public class noLimelight extends OpMode {
         if (gamepad1.right_bumper) {
             if (aimingTurret) {
             } else {
-                if (launcher.getVelocity()>TurretVelocity-launcherGap) {
+                if (launcher.getVelocity() > TurretVelocity - launcherGap) {
                     blocker.setPosition(0.4);
                 }
             }
         } else {
-                blocker.setPosition(0);
+            blocker.setPosition(0);
         }
     }
 }

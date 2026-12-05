@@ -1,13 +1,13 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.pedropathing.ivy.Command;
-import com.pedropathing.math.Pose;
 import static com.pedropathing.api.Paths.*;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static org.firstinspires.ftc.config.GardenConfig.GARDEN_AROUND_Y;
+
+import com.pedropathing.ivy.Command;
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 /*
  * Garden auto (see GardenAutoBase), then park right away at 14s instead of going to the

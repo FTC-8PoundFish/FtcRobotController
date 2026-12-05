@@ -51,7 +51,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.RobotRocker;
 import org.firstinspires.ftc.teamcode.WindmillFeeder;
@@ -85,8 +84,8 @@ public class DriveTest extends OpMode {
     double flowerPos;
     protected final PoseFactory p = PoseFactory.degrees();
     // Where turn() aims. square toggles it between these two.
-    private final Pose hiveA = p.of(82,82,0);
-    private final Pose hiveB = p.of(0,0,0);
+    private final Pose hiveA = p.of(82, 82, 0);
+    private final Pose hiveB = p.of(0, 0, 0);
     private Pose Hive = hiveA;
     // For detecting a new square press (down this loop, up last loop).
     private boolean squareWasDown = false;
@@ -117,12 +116,12 @@ public class DriveTest extends OpMode {
     // True after left_trigger turns the intake on, until right_trigger is used.
     private boolean intakeLatchedOn = false;
 
-    private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
+    private static final int APRILTAG_PIPELINE = 1; // same pipeline as AutoShootBASE
     private Limelight3A limelight;
 
     // turn(): proportional rotate-in-place toward Hive. Flip the sign of TURN_KP if the robot
     // turns away from the Hive.
-    private static final double TURN_KP = 0.02;          // turn power per degree of error
+    private static final double TURN_KP = 0.02; // turn power per degree of error
     private static final double TURN_MAX_POWER = 0.4;
     private static final double TURN_TOLERANCE_DEG = 1.0;
     // Heading (radians) that faces Hive, worked out when circle is pressed.
@@ -134,11 +133,8 @@ public class DriveTest extends OpMode {
     private WindmillFeeder windmillFeeder;
     private Follower follower;
 
-
     @Override
-    public void start(){
-    }
-
+    public void start() {}
 
     @Override
     public void init() {
@@ -178,7 +174,7 @@ public class DriveTest extends OpMode {
         neoWindmill.setPower(0);
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         windmillFeeder = new WindmillFeeder(neoWindmill);
-//        tagAimer = new TagAimer(hardwareMap, telemetry, red);
+        //        tagAimer = new TagAimer(hardwareMap, telemetry, red);
 
         /*
          * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
@@ -191,7 +187,6 @@ public class DriveTest extends OpMode {
         backRight.setZeroPowerBehavior(FLOAT);
         intake.setZeroPowerBehavior(BRAKE);
 
-
         // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
@@ -203,11 +198,12 @@ public class DriveTest extends OpMode {
         limelight.start();
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
-        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for
+        // heading
         follower.setPose(cornerPose);
-
     }
 
     @Override
@@ -224,14 +220,15 @@ public class DriveTest extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
         telemetry.update();
         double[] speeds = {
-                (drive + strafe + turn),
-                (drive - strafe - turn),
-                (drive - strafe + turn),
-                (drive + strafe - turn)
+            (drive + strafe + turn),
+            (drive - strafe - turn),
+            (drive - strafe + turn),
+            (drive + strafe - turn)
         };
         if (gamepad1.dpad_left) {
             Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians
+            // for heading
             follower.setPose(cornerPose); // overrides our pose
         }
         follower.update();
@@ -242,30 +239,28 @@ public class DriveTest extends OpMode {
             return;
         }
 
-
-
         // Holding y with both sticks centered rocks the robot forward and back (see
         // RobotRocker). Any stick input takes over, so normal driving always wins.
-        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
-                && deadband(gamepad1.right_stick_y) == 0;
+        boolean sticksCentered =
+                drive == 0 && strafe == 0 && turn == 0 && deadband(gamepad1.right_stick_y) == 0;
         boolean rocking = gamepad1.y && sticksCentered;
         double rock = rocker.drive(rocking);
         if (rocking) {
             drive = rock;
         }
         launch();
-        if (gamepad1.right_trigger_pressed){
+        if (gamepad1.right_trigger_pressed) {
             intake.setPower(-1);
             leftIntakeServo.setPower(-1);
             rightIntakeServo.setPower(1);
             stopIntake = true;
         }
-        if (stopIntake&&!gamepad1.right_trigger_pressed){
+        if (stopIntake && !gamepad1.right_trigger_pressed) {
             leftIntakeServo.setPower(0);
             rightIntakeServo.setPower(0);
             intake.setPower(0);
         }
-        if (gamepad1.left_trigger_pressed){
+        if (gamepad1.left_trigger_pressed) {
             stopIntake = false;
             intake.setPower(1);
             leftIntakeServo.setPower(1);
@@ -278,9 +273,9 @@ public class DriveTest extends OpMode {
         // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side),
         // x = nectar block. (dpad_right is the panic stop.)
         if (gamepad1.dpad_down || gamepad1.dpad_up || gamepad1.x) {
-            if (gamepad1.dpad_down){
+            if (gamepad1.dpad_down) {
                 flowerPos = flowerHome() + flower90Deg();
-            } else if (gamepad1.dpad_up){
+            } else if (gamepad1.dpad_up) {
                 flowerPos = flowerHome();
             } else if (gamepad1.x) {
                 flowerPos = flowerHome() + flowerNectarBlock();
@@ -289,8 +284,6 @@ public class DriveTest extends OpMode {
             rightFlowerIntakeServo.setPosition(flowerPos);
             leftflowerIntakeServo.setPosition(flowerPos);
         }
-
-
 
         // Loop through all values in the speeds[] array and find the greatest
         // *magnitude*.  Not the greatest velocity.
@@ -344,7 +337,7 @@ public class DriveTest extends OpMode {
             telemetry.addData("Turn", "timed out");
         }
         if (turningToHive) {
-            turn();  // sets turningToHive = false once it's done
+            turn(); // sets turningToHive = false once it's done
             return;
         }
 
@@ -353,12 +346,12 @@ public class DriveTest extends OpMode {
         frontRight.setPower(speeds[1]);
         backLeft.setPower(speeds[2]);
         backRight.setPower(speeds[3]);
-//        telemetry.addData(
-//                "Speed",
-//                "target (%d), min (%d) flower (%f)",
-//                launcherTargetVelocity(),
-//                launcherMinVelocity(),
-//                rightFlowerIntakeServo.getPosition());
+        //        telemetry.addData(
+        //                "Speed",
+        //                "target (%d), min (%d) flower (%f)",
+        //                launcherTargetVelocity(),
+        //                launcherMinVelocity(),
+        //                rightFlowerIntakeServo.getPosition());
     }
 
     @Override
@@ -366,23 +359,23 @@ public class DriveTest extends OpMode {
         limelight.stop();
     }
 
-
-//    @Override
-//    public void stop() {
-//        tagAimer.stop();
-//    }
+    //    @Override
+    //    public void stop() {
+    //        tagAimer.stop();
+    //    }
 
     private static double deadband(double value) {
         return Math.abs(value) < STICK_DEADBAND ? 0 : value;
     }
-//    private Path turn(int x, int y, int z) {
-//        final PoseFactory p = PoseFactory.degrees();
-//        int X = x-82;
-//        int Y = y-82;
-//        Pose turning = p.of(x,y,Math.atan2(y,x));
-//        Pose currentPose = p.of(x,y,z);
-//        return line(currentPose,turning).linear(currentPose, turning);
-//    }
+
+    //    private Path turn(int x, int y, int z) {
+    //        final PoseFactory p = PoseFactory.degrees();
+    //        int X = x-82;
+    //        int Y = y-82;
+    //        Pose turning = p.of(x,y,Math.atan2(y,x));
+    //        Pose currentPose = p.of(x,y,z);
+    //        return line(currentPose,turning).linear(currentPose, turning);
+    //    }
     // Stop every motor and servo that moves: drivetrain (and any follower path or hold),
     // launcher, intake and windmill. The intake stays off after release until a trigger
     // turns it back on.
@@ -445,9 +438,10 @@ public class DriveTest extends OpMode {
         backLeft.setPower(power);
         backRight.setPower(-power);
         if (power == 0) {
-            turningToHive = false;  // done
+            turningToHive = false; // done
         }
     }
+
     private Double tagTx() {
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid()) {
@@ -493,8 +487,9 @@ public class DriveTest extends OpMode {
          */
         // After the bumper has been held for 10s, feed anyway even if the launcher never got
         // up to launcherMinVelocity.
-        boolean heldLongEnough = rightBumperHeldSince >= 0
-                && System.currentTimeMillis() - rightBumperHeldSince > 5_000;
+        boolean heldLongEnough =
+                rightBumperHeldSince >= 0
+                        && System.currentTimeMillis() - rightBumperHeldSince > 5_000;
         if (gamepad1.right_bumper
                 && (launcher.getVelocity() > launcherMinVelocity() || heldLongEnough)) {
             windmillFeeder.feed();

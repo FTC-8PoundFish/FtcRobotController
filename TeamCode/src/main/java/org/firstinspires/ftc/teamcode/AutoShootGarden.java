@@ -1,12 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.pedropathing.math.Pose;
 import static com.pedropathing.api.Paths.*;
-import com.pedropathing.paths.Path;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
+
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 /*
  * Garden auto (see GardenAutoBase), then:
@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelo
  */
 @Autonomous(name = "Twice_The_Fun", group = "OpMode")
 public class AutoShootGarden extends GardenAutoBase {
-    private final Pose seccondPose = p.of(32,34,216);
+    private final Pose seccondPose = p.of(32, 34, 216);
 
     private boolean boom = false;
     private boolean kaboom = false;
@@ -24,6 +24,7 @@ public class AutoShootGarden extends GardenAutoBase {
     private Path GardenToSecond() {
         return line(gardenPose, seccondPose).linear(gardenPose, seccondPose);
     }
+
     private Path park() {
         return line(seccondPose, park).linear(seccondPose, park);
     }

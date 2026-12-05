@@ -7,11 +7,9 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-
-import org.firstinspires.ftc.robotcore.external.Telemetry;
-
 import java.util.ArrayList;
 import java.util.List;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 /*
  * Limelight AprilTag aiming shared by LimelightAimBase and DriveTest. aimTurn() returns the
@@ -22,7 +20,7 @@ import java.util.List;
  */
 public class TagAimer {
 
-    private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
+    private static final int APRILTAG_PIPELINE = 1; // same pipeline as AutoShootBASE
 
     // Turn power per degree of error. Flip the sign if the robot turns away from the tags.
     private static final double AIM_KP = 0.02;
@@ -31,7 +29,7 @@ public class TagAimer {
     private static final double AIM_TOLERANCE_DEG = 1.0;
 
     private final boolean red;
-    private final int[] groupFirstIds;  // first tag ID of each group of 4
+    private final int[] groupFirstIds; // first tag ID of each group of 4
     private final Limelight3A limelight;
     private final Telemetry telemetry;
 
@@ -45,7 +43,10 @@ public class TagAimer {
     // Uses a Limelight the caller has already set up and started (e.g. AutoShootBASE).
     public TagAimer(Limelight3A limelight, Telemetry telemetry, boolean red) {
         this.red = red;
-        this.groupFirstIds = red ? new int[]{RED_TAG_MIN, RED_TAG_MIN + 4} : new int[]{BLUE_TAG_MIN, BLUE_TAG_MIN + 4};
+        this.groupFirstIds =
+                red
+                        ? new int[] {RED_TAG_MIN, RED_TAG_MIN + 4}
+                        : new int[] {BLUE_TAG_MIN, BLUE_TAG_MIN + 4};
         this.telemetry = telemetry;
         this.limelight = limelight;
     }
@@ -91,14 +92,14 @@ public class TagAimer {
         }
         List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
 
-        List<double[]> best = null;  // {position in group 0..3, tx}
+        List<double[]> best = null; // {position in group 0..3, tx}
         int bestFirstId = -1;
         for (int firstId : groupFirstIds) {
             List<double[]> seen = new ArrayList<>();
             for (LLResultTypes.FiducialResult tag : tags) {
                 int pos = tag.getFiducialId() - firstId;
                 if (pos >= 0 && pos <= 3) {
-                    seen.add(new double[]{pos, tag.getTargetXDegrees()});
+                    seen.add(new double[] {pos, tag.getTargetXDegrees()});
                 }
             }
             if (!seen.isEmpty() && (best == null || seen.size() > best.size())) {
@@ -114,8 +115,13 @@ public class TagAimer {
         for (double[] t : best) {
             ids.append(bestFirstId + (int) t[0]).append(' ');
         }
-        telemetry.addData("Group", "%d-%d, aiming between %d & %d",
-                bestFirstId, bestFirstId + 3, bestFirstId + 1, bestFirstId + 2);
+        telemetry.addData(
+                "Group",
+                "%d-%d, aiming between %d & %d",
+                bestFirstId,
+                bestFirstId + 3,
+                bestFirstId + 1,
+                bestFirstId + 2);
         telemetry.addData("Tags seen", ids.toString().trim());
 
         Double middle1 = null, middle2 = null;

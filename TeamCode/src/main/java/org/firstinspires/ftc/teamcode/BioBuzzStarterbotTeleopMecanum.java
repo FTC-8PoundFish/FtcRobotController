@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -25,7 +24,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
  * we will also need to adjust the "PIDF" coefficients with some that are a better fit for our application.
  */
 
-//@TeleOp(name = "Mec BioBuzz StarterBot Teleop", group = "StarterBot")
+// @TeleOp(name = "Mec BioBuzz StarterBot Teleop", group = "StarterBot")
 public class BioBuzzStarterbotTeleopMecanum extends OpMode {
 
     // Declare OpMode members.
@@ -39,7 +38,6 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
 
-
     /*
      * These two variables are used to control the velocity of the launcher motor.
      * They are both in encoder ticks per second. The motors we use in the FIRST Tech Challenge
@@ -50,9 +48,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final int LAUNCHER_TARGET_VELOCITY = 1250; //2678 RPM
-    public final int LAUNCHER_MIN_VELOCITY = 1200; //2571 RPM
-
+    public final int LAUNCHER_TARGET_VELOCITY = 1250; // 2678 RPM
+    public final int LAUNCHER_MIN_VELOCITY = 1200; // 2571 RPM
 
     /*
      * These four variables store the power we need to apply to the motors. In other cases, we may
@@ -121,7 +118,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
 
         /*
          * set Feeders to an initial value to initialize the servo controller
@@ -147,15 +145,13 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
      * Code to run REPEATEDLY after the driver hits INIT, but before they hit START
      */
     @Override
-    public void init_loop() {
-    }
+    public void init_loop() {}
 
     /*
      * Code to run ONCE when the driver hits START
      */
     @Override
-    public void start() {
-    }
+    public void start() {}
 
     /*
      * Code to run REPEATEDLY after the driver hits START but before they hit STOP
@@ -206,15 +202,18 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Show motor powers on the Driver Station via telemetry.
          */
         telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
-        telemetry.addData("Triggers", "left (%.2f, right (%.2f)",gamepad1.left_trigger, gamepad1.right_trigger);
+        telemetry.addData(
+                "Triggers",
+                "left (%.2f, right (%.2f)",
+                gamepad1.left_trigger,
+                gamepad1.right_trigger);
     }
 
     /*
      * Code to run ONCE after the driver hits STOP
      */
     @Override
-    public void stop() {
-    }
+    public void stop() {}
 
     void mecanumDrive(double forward, double strafe, double rotate) {
         leftFrontPower = forward + strafe + rotate;

@@ -41,7 +41,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.WindmillFeeder;
@@ -77,7 +76,7 @@ public class ThreeTips extends OpMode {
     private boolean parking = false;
     // Start shooting once any of these AprilTags is seen.
     private static final int WAIT_TAG_MIN = 34, WAIT_TAG_MAX = 41;
-    private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
+    private static final int APRILTAG_PIPELINE = 1; // same pipeline as AutoShootBASE
 
     // True while a shot is running; loop() feeds the windmill while it's set.
     private boolean launching = false;
@@ -86,12 +85,12 @@ public class ThreeTips extends OpMode {
 
     protected Follower follower;
     protected final PoseFactory p = PoseFactory.degrees();
-    private final Pose shootPose = p.of(144-forward, 48, shootHeadingUsed);
-    private final Pose flower = p.of(144,54,90);
+    private final Pose shootPose = p.of(144 - forward, 48, shootHeadingUsed);
+    private final Pose flower = p.of(144, 54, 90);
     private final Pose startPose = p.of(144, 48, 0);
 
-    protected final Pose gardenPose = p.of(144,0,0);
-    private final Pose gardenAproach = p.of(130,0,0);
+    protected final Pose gardenPose = p.of(144, 0, 0);
+    private final Pose gardenAproach = p.of(130, 0, 0);
     protected final Pose park = p.of(GARDEN_PARK_X, GARDEN_PARK_Y, 0);
 
     // shootPose is set when INIT is pressed, so change SHOOT_HEADING or forward on the
@@ -115,28 +114,33 @@ public class ThreeTips extends OpMode {
 
     protected WindmillFeeder windmillFeeder;
 
-    private Path toFlower(){
-        return line(shootPose,flower).linear(shootPose, flower);
+    private Path toFlower() {
+        return line(shootPose, flower).linear(shootPose, flower);
     }
-    private Path toGardenAproach(){
-        return line(shootPose,gardenAproach).linear(shootPose, gardenAproach);
+
+    private Path toGardenAproach() {
+        return line(shootPose, gardenAproach).linear(shootPose, gardenAproach);
     }
-    private Path toGarden(){
-        return line(gardenAproach,gardenPose).linear(gardenAproach,gardenPose);
+
+    private Path toGarden() {
+        return line(gardenAproach, gardenPose).linear(gardenAproach, gardenPose);
     }
+
     private Path startToShoot() {
 
         return line(startPose, shootPose).linear(startPose, shootPose);
     }
 
-    private Path parking(){
-        return line(shootPose,park).linear(shootPose,park);
+    private Path parking() {
+        return line(shootPose, park).linear(shootPose, park);
     }
-    private Path secondShot(){
-        return line(flower,shootPose).linear(flower,shootPose);
+
+    private Path secondShot() {
+        return line(flower, shootPose).linear(flower, shootPose);
     }
-    private Path thirdShot(){
-        return line(gardenPose,shootPose).linear(gardenPose,shootPose);
+
+    private Path thirdShot() {
+        return line(gardenPose, shootPose).linear(gardenPose, shootPose);
     }
 
     private static boolean samePose(Pose a, Pose b) {
@@ -157,15 +161,18 @@ public class ThreeTips extends OpMode {
         Pose here = follower.pose();
         double heading = here.heading();
         Pose anchor = p.of(here.x(), here.y(), Math.toDegrees(heading));
-        Pose back = p.of(
-                here.x() - GARDEN_JIGGLE_INCHES * Math.cos(heading),
-                here.y() - GARDEN_JIGGLE_INCHES * Math.sin(heading),
-                Math.toDegrees(heading));
+        Pose back =
+                p.of(
+                        here.x() - GARDEN_JIGGLE_INCHES * Math.cos(heading),
+                        here.y() - GARDEN_JIGGLE_INCHES * Math.sin(heading),
+                        Math.toDegrees(heading));
         return repeat(
                 sequential(
-                        race(follow(follower, line(anchor, back).linear(anchor, back)),
+                        race(
+                                follow(follower, line(anchor, back).linear(anchor, back)),
                                 waitMs(GARDEN_JIGGLE_HALF_MS)),
-                        race(follow(follower, line(back, anchor).linear(back, anchor)),
+                        race(
+                                follow(follower, line(back, anchor).linear(back, anchor)),
                                 waitMs(GARDEN_JIGGLE_HALF_MS))),
                 GARDEN_JIGGLE_TIMES);
     }
@@ -176,13 +183,14 @@ public class ThreeTips extends OpMode {
 
     // Drive straight from wherever the robot is to park. Built when it starts.
     private Command parkFromHere(String why) {
-        return lazy(() -> {
-            parking = true;
-            phase = "parking (" + why + ")";
-            Pose here = follower.pose();
-            Pose from = p.of(here.x(), here.y(), Math.toDegrees(here.heading()));
-            return follow(follower, line(from, park).linear(from, park));
-        });
+        return lazy(
+                () -> {
+                    parking = true;
+                    phase = "parking (" + why + ")";
+                    Pose here = follower.pose();
+                    Pose from = p.of(here.x(), here.y(), Math.toDegrees(here.heading()));
+                    return follow(follower, line(from, park).linear(from, park));
+                });
     }
 
     // Spin the launcher up and feed for SHOOT_MS (loop() feeds only once the launcher is up to
@@ -190,26 +198,29 @@ public class ThreeTips extends OpMode {
     // PARK_NOW_MS is left to park.
     private Command shoot(String label) {
         return sequential(
-                instant(() -> {
-                    phase = label;
-                    launcher.setVelocity(autoLauncherTargetVelocity());
-                    launching = true;
-                }),
+                instant(
+                        () -> {
+                            phase = label;
+                            launcher.setVelocity(autoLauncherTargetVelocity());
+                            launching = true;
+                        }),
                 lazy(() -> waitMs(Math.max(0, Math.min(SHOOT_MS, msLeft() - PARK_NOW_MS)))),
-                instant(() -> {
-                    launching = false;
-                    launcher.setVelocity(0);
-                    windmillFeeder.stop();
-                }));
+                instant(
+                        () -> {
+                            launching = false;
+                            launcher.setVelocity(0);
+                            windmillFeeder.stop();
+                        }));
     }
 
     // The whole auto. Each step starts as soon as the previous one finishes.
     private Command autoRoutine() {
         // With forward = 0 and SHOOT_HEADING = 0 we already start at shootPose, so don't
         // build or follow a zero-length path.
-        Command driveToShoot = samePose(startPose, shootPose)
-                ? instant(() -> { })
-                : follow(follower, startToShoot());
+        Command driveToShoot =
+                samePose(startPose, shootPose)
+                        ? instant(() -> {})
+                        : follow(follower, startToShoot());
         return sequential(
                 instant(() -> phase = "driving to shootPose"),
                 driveToShoot,
@@ -217,9 +228,12 @@ public class ThreeTips extends OpMode {
                 waitUntil(() -> seenTagId >= 0),
                 lazy(() -> shoot("first shot (tag " + seenTagId + ")")),
                 // Garden trip only if there's still SKIP_GARDEN_MS left; otherwise park now.
-                lazy(() -> msLeft() < SKIP_GARDEN_MS
-                        ? parkFromHere("only " + msLeft() + "ms left, skipping garden")
-                        : gardenThenThirdShot()),
+                lazy(
+                        () ->
+                                msLeft() < SKIP_GARDEN_MS
+                                        ? parkFromHere(
+                                                "only " + msLeft() + "ms left, skipping garden")
+                                        : gardenThenThirdShot()),
                 instant(() -> phase = "parked"));
     }
 
@@ -229,17 +243,19 @@ public class ThreeTips extends OpMode {
                 follow(follower, toGardenAproach()),
                 instant(() -> phase = "driving into garden"),
                 gardenAndJiggle(),
-                instant(() -> {
-                    phase = "driving to shootPose for third shot";
-                    // Spin up on the way so the launcher is closer to speed on arrival.
-                    launcher.setVelocity(autoLauncherTargetVelocity());
-                }),
+                instant(
+                        () -> {
+                            phase = "driving to shootPose for third shot";
+                            // Spin up on the way so the launcher is closer to speed on arrival.
+                            launcher.setVelocity(autoLauncherTargetVelocity());
+                        }),
                 follow(follower, thirdShot()),
                 shoot("third shot"),
-                instant(() -> {
-                    parking = true;
-                    phase = "parking";
-                }),
+                instant(
+                        () -> {
+                            parking = true;
+                            phase = "parking";
+                        }),
                 follow(follower, parking()));
     }
 
@@ -263,7 +279,7 @@ public class ThreeTips extends OpMode {
 
     @Override
     public void stop() {
-        OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.autonomousEndPose = follower.pose(); // saves your position in that file
         limelight.stop();
     }
 
@@ -284,9 +300,10 @@ public class ThreeTips extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
         leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
@@ -327,11 +344,12 @@ public class ThreeTips extends OpMode {
             launching = false;
             launcher.setVelocity(0);
             windmillFeeder.stop();
-            Scheduler.reset();  // cancel whatever command is still running
-            follower.stop();    // and stop the drivetrain from following its path
-            schedule(sequential(
-                    parkFromHere("only " + msLeft() + "ms left"),
-                    instant(() -> phase = "parked")));
+            Scheduler.reset(); // cancel whatever command is still running
+            follower.stop(); // and stop the drivetrain from following its path
+            schedule(
+                    sequential(
+                            parkFromHere("only " + msLeft() + "ms left"),
+                            instant(() -> phase = "parked")));
         }
         Scheduler.execute();
 
@@ -339,10 +357,17 @@ public class ThreeTips extends OpMode {
         telemetry.addData("Phase", phase);
         telemetry.addData("Time (s)", "%.1f (%.1f left)", elapsed / 1000.0, msLeft() / 1000.0);
         telemetry.addData("Tag", seenTagId >= 0 ? String.valueOf(seenTagId) : "none yet");
-        telemetry.addData("Launcher", "target %d, min %d, actual %.0f",
-                autoLauncherTargetVelocity(), autoLauncherMinVelocity(), launcher.getVelocity());
-        telemetry.addData("Shoot heading (deg)", "using %d (dashboard now %d)",
-                shootHeadingUsed, SHOOT_HEADING);
+        telemetry.addData(
+                "Launcher",
+                "target %d, min %d, actual %.0f",
+                autoLauncherTargetVelocity(),
+                autoLauncherMinVelocity(),
+                launcher.getVelocity());
+        telemetry.addData(
+                "Shoot heading (deg)",
+                "using %d (dashboard now %d)",
+                shootHeadingUsed,
+                SHOOT_HEADING);
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));

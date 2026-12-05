@@ -106,9 +106,6 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
-    packagingOptions {
-        pickFirst '**/*.so'
-    }
     ndkVersion '21.3.6528147'
 }
 

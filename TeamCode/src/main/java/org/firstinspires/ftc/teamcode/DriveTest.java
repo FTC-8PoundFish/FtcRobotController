@@ -29,40 +29,21 @@
 
 package org.firstinspires.ftc.teamcode;
 
-import static com.pedropathing.api.Paths.line;
-import static com.pedropathing.ivy.Scheduler.schedule;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
-import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
-import static org.firstinspires.ftc.config.LauncherConfig.launcherMinVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.launcherTargetVelocity;
-import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 import static org.firstinspires.ftc.config.LauncherConfig.launcherGap;
-
+import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 
 import com.pedropathing.api.PoseFactory;
-import com.pedropathing.drivetrain.DrivePowers;
-import com.pedropathing.follower.ManualDrive;
-
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-
-import org.firstinspires.ftc.config.DriveConfig;
-import org.firstinspires.ftc.config.LauncherConfig;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
-
 import com.qualcomm.robotcore.hardware.Servo;
 
 /*
@@ -83,7 +64,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * commented out for now. To bring it back, pass the alliance color (red = true/false)
  * into TagAimer.
  */
-//@TeleOp(name = "Driving", group = "OpMode")
+// @TeleOp(name = "Driving", group = "OpMode")
 public class DriveTest extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
@@ -95,8 +76,8 @@ public class DriveTest extends OpMode {
     double flowerPos;
     protected final PoseFactory p = PoseFactory.degrees();
     // Where turn() aims. square toggles it between these two.
-    private final Pose hiveA = p.of(82,82,0);
-    private final Pose hiveB = p.of(82,49,0);
+    private final Pose hiveA = p.of(82, 82, 0);
+    private final Pose hiveB = p.of(82, 49, 0);
     private Pose Hive = hiveA;
     // For detecting a new square press (down this loop, up last loop).
     private boolean squareWasDown = false;
@@ -148,7 +129,7 @@ public class DriveTest extends OpMode {
     // True after left_trigger turns the intake on, until right_trigger is used.
     private boolean intakeLatchedOn = false;
 
-    private static final int APRILTAG_PIPELINE = 1;  // same pipeline as AutoShootBASE
+    private static final int APRILTAG_PIPELINE = 1; // same pipeline as AutoShootBASE
 
     // turn(): proportional rotate-in-place toward Hive. Flip the sign of TURN_KP if the robot
     // turns away from the Hive.
@@ -160,11 +141,8 @@ public class DriveTest extends OpMode {
     private boolean tagSeenWhileTurning = false;
     private Follower follower;
 
-
     @Override
-    public void start(){
-    }
-
+    public void start() {}
 
     @Override
     public void init() {
@@ -200,7 +178,7 @@ public class DriveTest extends OpMode {
         backRight.setDirection(DcMotorSimple.Direction.FORWARD);
         neoWindmill.setPower(0);
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
-//        tagAimer = new TagAimer(hardwareMap, telemetry, red);
+        //        tagAimer = new TagAimer(hardwareMap, telemetry, red);
 
         /*
          * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
@@ -213,7 +191,6 @@ public class DriveTest extends OpMode {
         backRight.setZeroPowerBehavior(FLOAT);
         intake.setZeroPowerBehavior(BRAKE);
 
-
         // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
@@ -221,11 +198,12 @@ public class DriveTest extends OpMode {
         // Limelight, same setup as AutoShootBASE. turn() stops as soon as it sees any tag.
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
-        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+        // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for
+        // heading
         follower.setPose(cornerPose);
-
     }
 
     @Override
@@ -242,35 +220,36 @@ public class DriveTest extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
         telemetry.update();
         double[] speeds = {
-                (drive + strafe + turn),
-                (drive - strafe + turn),
-                (drive - strafe - turn),
-                (drive + strafe - turn)
+            (drive + strafe + turn),
+            (drive - strafe + turn),
+            (drive - strafe - turn),
+            (drive + strafe - turn)
         };
         if (gamepad1.dpad_left) {
             Pose cornerPose = new Pose(133.5, 133.5, Math.toRadians(0));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
+            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians
+            // for heading
             follower.setPose(cornerPose); // overrides our pose
         }
         follower.update();
-        boolean sticksCentered = drive == 0 && strafe == 0 && turn == 0
-                && deadband(gamepad1.right_stick_y) == 0;
+        boolean sticksCentered =
+                drive == 0 && strafe == 0 && turn == 0 && deadband(gamepad1.right_stick_y) == 0;
         boolean rocking = gamepad1.y && sticksCentered;
         double rock = rocker.drive(rocking);
         if (rocking) {
             drive = rock;
         }
         launch();
-        if (gamepad1.right_trigger_pressed){
+        if (gamepad1.right_trigger_pressed) {
             intake.setPower(-1);
             neoWindmill.setPower(-1);
             stopIntake = true;
         }
-        if (stopIntake&&!gamepad1.right_trigger_pressed){
+        if (stopIntake && !gamepad1.right_trigger_pressed) {
             intake.setPower(0);
             neoWindmill.setPower(0.6);
         }
-        if (gamepad1.left_trigger_pressed){
+        if (gamepad1.left_trigger_pressed) {
             stopIntake = false;
             intake.setPower(1);
             neoWindmill.setPower(0.6);
@@ -282,16 +261,14 @@ public class DriveTest extends OpMode {
         // dpad_down = home + 90 degrees, dpad_up = home (mirrored on each side),
         // x = nectar block. (dpad_right is the panic stop.)
         if (gamepad1.dpad_down || gamepad1.dpad_up) {
-            if (gamepad1.dpad_down){
+            if (gamepad1.dpad_down) {
                 flowerPos = flowerHome() + flower90Deg();
-            } else if (gamepad1.dpad_up){
+            } else if (gamepad1.dpad_up) {
                 flowerPos = flowerHome();
             }
             flowerPos = Math.max(0.0, Math.min(1.0, flowerPos));
             leftflowerIntakeServo.setPosition(flowerPos);
         }
-
-
 
         // Loop through all values in the speeds[] array and find the greatest
         // *magnitude*.  Not the greatest velocity.
@@ -328,13 +305,13 @@ public class DriveTest extends OpMode {
         boolean turretDown = gamepad1.right_trigger_pressed;
         boolean turretTurn = gamepad1.circle && !circleWasDown;
         circleWasDown = gamepad1.circle;
-        if (turretTurn){
+        if (turretTurn) {
             aimTurret();
         }
         if (hiveChange) {
             Hive = (Hive == hiveA) ? hiveB : hiveA;
         }
-        if (turretUp != turretDown) {  // ignore both held at once
+        if (turretUp != turretDown) { // ignore both held at once
             if (aimingTurret) {
                 aimingTurret = false;
                 telemetry.addData("Turret", "cancelled (manual)");
@@ -344,61 +321,64 @@ public class DriveTest extends OpMode {
                 setTurret(turretPos + step);
             } else if (turretDown) {
                 setTurret(turretPos - step);
-            }else{
+            } else {
                 setTurret(turretPos);
             }
         }
         if (aimingTurret) {
-            aimTurret();  // sets aimingTurret = false once it's done
+            aimTurret(); // sets aimingTurret = false once it's done
         }
-        telemetry.addData("Turret pos", "%.3f (center %.3f) - gamepad2 R1 up / R2 down",
-                turretPos, TURRET_CENTER);
-        telemetry.addData("PosNow",turret.getPosition());
+        telemetry.addData(
+                "Turret pos",
+                "%.3f (center %.3f) - gamepad2 R1 up / R2 down",
+                turretPos,
+                TURRET_CENTER);
+        telemetry.addData("PosNow", turret.getPosition());
 
         // apply the calculated values to the motors.
         frontLeft.setPower(speeds[0]);
         frontRight.setPower(speeds[2]);
         backLeft.setPower(speeds[1]);
         backRight.setPower(speeds[3]);
-//        telemetry.addData(
-//                "Speed",
-//                "target (%d), min (%d) flower (%f)",
-//                launcherTargetVelocity(),
-//                launcherMinVelocity(),
-//                rightFlowerIntakeServo.getPosition());
+        //        telemetry.addData(
+        //                "Speed",
+        //                "target (%d), min (%d) flower (%f)",
+        //                launcherTargetVelocity(),
+        //                launcherMinVelocity(),
+        //                rightFlowerIntakeServo.getPosition());
     }
 
     @Override
-    public void stop() {
-    }
+    public void stop() {}
 
-
-//    @Override
-//    public void stop() {
-//        tagAimer.stop();
-//    }
+    //    @Override
+    //    public void stop() {
+    //        tagAimer.stop();
+    //    }
 
     private static double deadband(double value) {
         return Math.abs(value) < STICK_DEADBAND ? 0 : value;
     }
-//    private Path turn(int x, int y, int z) {
-//        final PoseFactory p = PoseFactory.degrees();
-//        int X = x-82;
-//        int Y = y-82;
-//        Pose turning = p.of(x,y,Math.atan2(y,x));
-//        Pose currentPose = p.of(x,y,z);
-//        return line(currentPose,turning).linear(currentPose, turning);
-//    }
+
+    //    private Path turn(int x, int y, int z) {
+    //        final PoseFactory p = PoseFactory.degrees();
+    //        int X = x-82;
+    //        int Y = y-82;
+    //        Pose turning = p.of(x,y,Math.atan2(y,x));
+    //        Pose currentPose = p.of(x,y,z);
+    //        return line(currentPose,turning).linear(currentPose, turning);
+    //    }
     // Stop every motor and servo that moves: drivetrain (and any follower path or hold),
     // launcher, intake and windmill. The intake stays off after release until a trigger
     // turns it back on.
     private void aimTurret() {
-            Pose current = follower.pose();
-            double toHive = Math.atan2(Hive.y() - current.y(), Hive.x() - current.x());
-            double rel = toHive - current.heading();
-            double relDeg = Math.toDegrees(Math.atan2(Math.sin(rel), Math.cos(rel)));
-            setTurret(TURRET_CENTER + relDeg * TURRET_POS_PER_DEG);
-            telemetry.addData("Turret", "facing Hive, %.1f deg from forward, pos %.3f", relDeg, turretPos);
+        Pose current = follower.pose();
+        double toHive = Math.atan2(Hive.y() - current.y(), Hive.x() - current.x());
+        double rel = toHive - current.heading();
+        double relDeg = Math.toDegrees(Math.atan2(Math.sin(rel), Math.cos(rel)));
+        setTurret(TURRET_CENTER + relDeg * TURRET_POS_PER_DEG);
+        telemetry.addData(
+                "Turret", "facing Hive, %.1f deg from forward, pos %.3f", relDeg, turretPos);
     }
 
     // Send a position to the turret, kept inside the servo's 0..1 range.
@@ -428,7 +408,7 @@ public class DriveTest extends OpMode {
             launcher.setVelocity(TurretVelocity);
         } else {
             if (aimingTurret && rightBumperHeldSince >= 0) {
-                aimingTurret = false;  // R1 released before the aim finished
+                aimingTurret = false; // R1 released before the aim finished
                 telemetry.addData("Turret", "cancelled (R1 released)");
             }
             rightBumperHeldSince = -1;
@@ -436,12 +416,12 @@ public class DriveTest extends OpMode {
         }
         if (gamepad1.right_bumper) {
             aimTurret();
-            if (launcher.getVelocity()>TurretVelocity-launcherGap) {
+            if (launcher.getVelocity() > TurretVelocity - launcherGap) {
                 blocker.setPosition(0.4);
             }
         } else {
-                blocker.setPosition(0);
-                turret.setPosition(turretHome);
+            blocker.setPosition(0);
+            turret.setPosition(turretHome);
         }
     }
 }

@@ -19,6 +19,4 @@ public class TurretConfig {
     public static double windmillSpeed = 0.4;
 
     public static double MaxBlockerWaitTime = 5000;
-
-
 }

@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.NewGen;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-
 import org.firstinspires.ftc.teamcode.AutoShootBASE;
 
 /*

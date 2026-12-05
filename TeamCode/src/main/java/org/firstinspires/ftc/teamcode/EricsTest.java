@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
@@ -9,7 +8,6 @@ import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -18,8 +16,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
-
-//@TeleOp(name = "Berics TungTungTurretTest", group = "OpMode")
+@TeleOp(name = "Berics TungTungTurretTest", group = "OpMode")
 public class EricsTest extends OpMode {
 
     // ==========================================
@@ -37,7 +34,6 @@ public class EricsTest extends OpMode {
     private Servo leftflowerIntakeServo;
 
     private Follower follower;
-
 
     // ==========================================
     // ROBOT CONFIGURATION
@@ -58,7 +54,6 @@ public class EricsTest extends OpMode {
 
     private Pose Hive = hiveA;
 
-
     // ==========================================
     // STATE VARIABLES
     // ==========================================
@@ -69,7 +64,6 @@ public class EricsTest extends OpMode {
 
     private boolean intakeLatchedOn = false;
     private boolean stopIntake = false;
-
 
     // ==========================================
     // INIT
@@ -94,7 +88,6 @@ public class EricsTest extends OpMode {
         blocker = hardwareMap.get(Servo.class, "blocker");
         leftflowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
 
-
         // ======================================
         // MOTOR DIRECTIONS
         // ======================================
@@ -108,7 +101,6 @@ public class EricsTest extends OpMode {
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
 
-
         // ======================================
         // ZERO POWER BEHAVIOR
         // ======================================
@@ -119,7 +111,6 @@ public class EricsTest extends OpMode {
         backLeft.setZeroPowerBehavior(FLOAT);
 
         intake.setZeroPowerBehavior(BRAKE);
-
 
         // ======================================
         // SERVO INITIALIZATION
@@ -135,7 +126,6 @@ public class EricsTest extends OpMode {
         flowerPos = flowerHome();
         leftflowerIntakeServo.setPosition(flowerPos);
 
-
         // ======================================
         // LAUNCHER
         // ======================================
@@ -143,10 +133,7 @@ public class EricsTest extends OpMode {
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(40, 0, 0, 12.5)
-        );
-
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
 
         // ======================================
         // PEDRO PATHING
@@ -154,14 +141,11 @@ public class EricsTest extends OpMode {
 
         follower = Constants.create(hardwareMap);
 
-        follower.setPose(
-                new Pose(0, 0, Math.toRadians(0))
-        );
+        follower.setPose(new Pose(0, 0, Math.toRadians(0)));
 
         telemetry.addLine("Robot Initialized");
         telemetry.update();
     }
-
 
     // ==========================================
     // LOOP
@@ -176,7 +160,6 @@ public class EricsTest extends OpMode {
             return;
         }
 
-
         // ======================================
         // UPDATE LOCALIZATION
         // ======================================
@@ -184,7 +167,6 @@ public class EricsTest extends OpMode {
         follower.update();
 
         Pose robotPose = follower.pose();
-
 
         // ======================================
         // DRIVETRAIN
@@ -195,10 +177,10 @@ public class EricsTest extends OpMode {
         double turn = deadband(gamepad1.right_stick_x);
 
         double[] speeds = {
-                drive + strafe + turn,
-                drive - strafe - turn,
-                drive - strafe + turn,
-                drive + strafe - turn
+            drive + strafe + turn,
+            drive - strafe - turn,
+            drive - strafe + turn,
+            drive + strafe - turn
         };
 
         normalizeSpeeds(speeds);
@@ -208,18 +190,14 @@ public class EricsTest extends OpMode {
         backLeft.setPower(speeds[2]);
         backRight.setPower(speeds[3]);
 
-
         // ======================================
         // RESET ROBOT POSITION
         // ======================================
 
         if (gamepad1.dpad_left) {
 
-            follower.setPose(
-                    new Pose(133.5, 133.5, Math.toRadians(0))
-            );
+            follower.setPose(new Pose(133.5, 133.5, Math.toRadians(0)));
         }
-
 
         // ======================================
         // SWITCH HIVE TARGET
@@ -232,13 +210,11 @@ public class EricsTest extends OpMode {
 
         hiveWasPressed = gamepad1.dpad_right;
 
-
         // ======================================
         // INTAKE
         // ======================================
 
         updateIntake();
-
 
         // ======================================
         // FLOWER INTAKE
@@ -246,8 +222,7 @@ public class EricsTest extends OpMode {
 
         if (gamepad1.dpad_down) {
             flowerPos = flowerHome() + flower90Deg();
-        }
-        else if (gamepad1.dpad_up) {
+        } else if (gamepad1.dpad_up) {
             flowerPos = flowerHome();
         }
 
@@ -255,13 +230,11 @@ public class EricsTest extends OpMode {
 
         leftflowerIntakeServo.setPosition(flowerPos);
 
-
         // ======================================
         // TURRET AUTO ALIGN
         // ======================================
 
         double turretTarget = autoAlign();
-
 
         // ======================================
         // TELEMETRY
@@ -270,17 +243,11 @@ public class EricsTest extends OpMode {
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());
 
-        telemetry.addData(
-                "Robot Heading",
-                getRobotHeading()
-        );
+        telemetry.addData("Robot Heading", getRobotHeading());
 
         telemetry.addData("Follower Mode", follower.mode());
 
-        telemetry.addData(
-                "Hive Target",
-                Hive == hiveA ? "Hive A" : "Hive B"
-        );
+        telemetry.addData("Hive Target", Hive == hiveA ? "Hive A" : "Hive B");
 
         telemetry.addData("Target Angle", getTheta());
         telemetry.addData("Turret Angle", getTurretAngle());
@@ -306,7 +273,6 @@ public class EricsTest extends OpMode {
         telemetry.update();
     }
 
-
     // ==========================================
     // INTAKE CONTROL
     // ==========================================
@@ -321,8 +287,7 @@ public class EricsTest extends OpMode {
             intake.setPower(1);
             neoWindmill.setPower(0.6);
 
-        }
-        else if (gamepad1.right_trigger > 0.05) {
+        } else if (gamepad1.right_trigger > 0.05) {
 
             intakeLatchedOn = false;
             stopIntake = true;
@@ -330,26 +295,22 @@ public class EricsTest extends OpMode {
             intake.setPower(-1);
             neoWindmill.setPower(-1);
 
-        }
-        else if (stopIntake) {
+        } else if (stopIntake) {
 
             intake.setPower(0);
             neoWindmill.setPower(0.6);
 
-        }
-        else if (intakeLatchedOn) {
+        } else if (intakeLatchedOn) {
 
             intake.setPower(1);
             neoWindmill.setPower(0.6);
 
-        }
-        else {
+        } else {
 
             intake.setPower(0);
             neoWindmill.setPower(0);
         }
     }
-
 
     // ==========================================
     // TURRET METHODS
@@ -358,19 +319,14 @@ public class EricsTest extends OpMode {
     // Robot heading in degrees
     public double getRobotHeading() {
 
-        return Math.toDegrees(
-                follower.pose().heading()
-        );
+        return Math.toDegrees(follower.pose().heading());
     }
-
 
     // Turret commanded angle relative to center
     public double getTurretAngle() {
 
-        return ((turret.getPosition() - TURRET_CENTER)
-                / TICKS_PER_REV) * 360;
+        return ((turret.getPosition() - TURRET_CENTER) / TICKS_PER_REV) * 360;
     }
-
 
     // Field angle from robot to Hive
     public double getTheta() {
@@ -382,7 +338,6 @@ public class EricsTest extends OpMode {
 
         return Math.toDegrees(Math.atan2(dy, dx));
     }
-
 
     // Required turret angle relative to robot
     public double getTargetAngle() {
@@ -397,8 +352,7 @@ public class EricsTest extends OpMode {
 
         double targetAngle = getTargetAngle();
 
-        double targetPosition = TURRET_CENTER
-                + (targetAngle / 360.0) * TICKS_PER_REV;
+        double targetPosition = TURRET_CENTER + (targetAngle / 360.0) * TICKS_PER_REV;
 
         targetPosition = clamp(targetPosition, 0.0, 1.0);
 
@@ -412,7 +366,6 @@ public class EricsTest extends OpMode {
 
         turret.setPosition(turret.getPosition());
     }
-
 
     // ==========================================
     // DRIVE METHODS
@@ -434,24 +387,17 @@ public class EricsTest extends OpMode {
         }
     }
 
-
     // Ignore small joystick movements
     private static double deadband(double value) {
 
         return Math.abs(value) < STICK_DEADBAND ? 0 : value;
     }
 
-
     // Keep values within a specified range
-    private static double clamp(
-            double value,
-            double min,
-            double max
-    ) {
+    private static double clamp(double value, double min, double max) {
 
         return Math.max(min, Math.min(max, value));
     }
-
 
     // ==========================================
     // PANIC STOP
@@ -474,10 +420,7 @@ public class EricsTest extends OpMode {
 
         stopTurret();
 
-        telemetry.addData(
-                "PANIC STOP",
-                "Release square to resume"
-        );
+        telemetry.addData("PANIC STOP", "Release square to resume");
 
         telemetry.update();
     }

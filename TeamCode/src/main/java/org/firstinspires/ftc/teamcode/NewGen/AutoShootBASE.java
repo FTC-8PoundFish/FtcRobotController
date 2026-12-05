@@ -42,14 +42,12 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-
-import org.firstinspires.ftc.teamcode.Constants;
-import org.firstinspires.ftc.teamcode.OpModeStorage;
-import org.firstinspires.ftc.teamcode.WindmillFeeder;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import org.firstinspires.ftc.teamcode.Constants;
+import org.firstinspires.ftc.teamcode.OpModeStorage;
+import org.firstinspires.ftc.teamcode.WindmillFeeder;
 
 /*
  * Shared code for AutoShootRED and AutoShootBLUE. The only difference between them is which
@@ -72,7 +70,7 @@ public abstract class AutoShootBASE extends OpMode {
     private static final int forward = 0;
     private final Pose shootPose = p.of(144 - forward, 84, 0);
     private final Pose park = p.of(127, 130, 0);
-    private final Pose twiceTheFun = p.of(135,110, 33);
+    private final Pose twiceTheFun = p.of(135, 110, 33);
 
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
@@ -121,25 +119,28 @@ public abstract class AutoShootBASE extends OpMode {
     // Whether this AprilTag ID is one of the tags we wait for before shooting.
     protected abstract boolean isOurTag(int id);
 
-
     private Path startToShoot() {
         return line(startPose, shootPose).linear(startPose, shootPose);
     }
-    private Path toFlower(){
-        return line(shootPose,flowerPose).linear(shootPose,flowerPose);
+
+    private Path toFlower() {
+        return line(shootPose, flowerPose).linear(shootPose, flowerPose);
     }
+
     private Path flowerToPark() {
         return line(flowerPose, park).linear(flowerPose, park);
     }
+
     private Path shootToPark() {
         return line(shootPose, park).linear(shootPose, park);
     }
+
     private Path secondShot() {
         return line(flowerPose, twiceTheFun).linear(flowerPose, twiceTheFun);
     }
 
-    private Path twiceThePark(){
-        return line(twiceTheFun,park).linear(twiceTheFun,park);
+    private Path twiceThePark() {
+        return line(twiceTheFun, park).linear(twiceTheFun, park);
     }
 
     private long msLeft() {
@@ -154,50 +155,63 @@ public abstract class AutoShootBASE extends OpMode {
     // Built fresh each time.
     private Command shoot(String label, LongSupplier time) {
         return sequential(
-                instant(() -> {
-                    launcher.setVelocity(secondLauncherTargetVelocity());
-                    launching = true;  // loop() feeds the windmill while this is true
-                }),
+                instant(
+                        () -> {
+                            launcher.setVelocity(secondLauncherTargetVelocity());
+                            launching = true; // loop() feeds the windmill while this is true
+                        }),
                 // Built when reached, so dashboard changes and the time left on the clock apply.
-                lazy(() -> {
-                    long ms = time.getAsLong();
-                    autoStage = label + ":" + secondLauncherTargetVelocity() + " for " + ms + "ms";
-                    return waitMs(ms);
-                }),
-                instant(() -> {
-                    launching = false;
-                    launcher.setVelocity(0);
-                    windmillFeeder.stop();
-                }));
+                lazy(
+                        () -> {
+                            long ms = time.getAsLong();
+                            autoStage =
+                                    label
+                                            + ":"
+                                            + secondLauncherTargetVelocity()
+                                            + " for "
+                                            + ms
+                                            + "ms";
+                            return waitMs(ms);
+                        }),
+                instant(
+                        () -> {
+                            launching = false;
+                            launcher.setVelocity(0);
+                            windmillFeeder.stop();
+                        }));
     }
 
     // shootPose -> flower, lower it, jiggle, raise it. Ends at flowerPose. Built fresh each time.
     private Command flowerTrip() {
         return sequential(
-                instant(() -> {
-                    autoStage = "going to flower";
-                    // Intake on, same as left_trigger in DriveTest.
-                    intake.setPower(1);
-                    leftIntakeServo.setPower(1);
-                    rightIntakeServo.setPower(-1);
-                }),
+                instant(
+                        () -> {
+                            autoStage = "going to flower";
+                            // Intake on, same as left_trigger in DriveTest.
+                            intake.setPower(1);
+                            leftIntakeServo.setPower(1);
+                            rightIntakeServo.setPower(-1);
+                        }),
                 follow(follower, toFlower()),
-                instant(() -> {
-                    // Flower down, same as dpad_down in DriveTest.
-                    double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
-                    rightFlowerIntakeServo.setPosition(flowerDown);
-                    leftflowerIntakeServo.setPosition(flowerDown);
-                    autoStage = "lowering flower";
-                }),
+                instant(
+                        () -> {
+                            // Flower down, same as dpad_down in DriveTest.
+                            double flowerDown =
+                                    Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
+                            rightFlowerIntakeServo.setPosition(flowerDown);
+                            leftflowerIntakeServo.setPosition(flowerDown);
+                            autoStage = "lowering flower";
+                        }),
                 // Servos don't report position, so give them time to get all the way down.
                 lazy(() -> waitMs(SECOND_FLOWER_DOWN_MS)),
                 instant(() -> autoStage = "jiggling at flower"),
                 lazy(this::jiggle),
-                instant(() -> {
-                    // Flower back up to home, same as dpad_up in DriveTest.
-                    rightFlowerIntakeServo.setPosition(flowerHome());
-                    leftflowerIntakeServo.setPosition(flowerHome());
-                }));
+                instant(
+                        () -> {
+                            // Flower back up to home, same as dpad_up in DriveTest.
+                            rightFlowerIntakeServo.setPosition(flowerHome());
+                            leftflowerIntakeServo.setPosition(flowerHome());
+                        }));
     }
 
     // Drive from shootPose straight to park, no stops. Built fresh each time.
@@ -218,23 +232,25 @@ public abstract class AutoShootBASE extends OpMode {
         Pose here = follower.pose();
         double heading = here.heading();
         Pose anchor = p.of(here.x(), here.y(), Math.toDegrees(heading));
-        Pose ahead = p.of(
-                here.x() + SECOND_JIGGLE_INCHES * Math.cos(heading),
-                here.y() + SECOND_JIGGLE_INCHES * Math.sin(heading),
-                Math.toDegrees(heading));
+        Pose ahead =
+                p.of(
+                        here.x() + SECOND_JIGGLE_INCHES * Math.cos(heading),
+                        here.y() + SECOND_JIGGLE_INCHES * Math.sin(heading),
+                        Math.toDegrees(heading));
         return sequential(
-                race(follow(follower, line(anchor, ahead).linear(anchor, ahead)),
+                race(
+                        follow(follower, line(anchor, ahead).linear(anchor, ahead)),
                         waitMs(SECOND_JIGGLE_HALF_MS)),
                 waitMs(SECOND_JIGGLE_STOP_MS),
-                race(follow(follower, line(ahead, anchor).linear(ahead, anchor)),
+                race(
+                        follow(follower, line(ahead, anchor).linear(ahead, anchor)),
                         waitMs(SECOND_JIGGLE_HALF_MS)));
     }
-
 
     // Absolute difference between the robot's heading and target (radians), in degrees.
     private double headingErrorDeg(double target) {
         double diff = follower.pose().heading() - target;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));  // wrap to -pi..pi
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrap to -pi..pi
         return Math.abs(Math.toDegrees(diff));
     }
 
@@ -242,79 +258,101 @@ public abstract class AutoShootBASE extends OpMode {
     private Command autoRoutine() {
         // With forward = 0 we already start at shootPose, so don't build or follow a
         // zero-length path.
-        Command driveToShoot = samePose(startPose, shootPose)
-                ? instant(() -> autoStage = "already at shootPose")
-                : follow(follower, startToShoot());
-        Command flowerThenPark = sequential(
-                flowerTrip(),
-                instant(() -> autoStage = "parking"),
-                follow(follower, flowerToPark()));
+        Command driveToShoot =
+                samePose(startPose, shootPose)
+                        ? instant(() -> autoStage = "already at shootPose")
+                        : follow(follower, startToShoot());
+        Command flowerThenPark =
+                sequential(
+                        flowerTrip(),
+                        instant(() -> autoStage = "parking"),
+                        follow(follower, flowerToPark()));
         // AutoShootTwice's route: flower, to twiceTheFun, shoot again, park.
-        Command flowerThenShootAgain = sequential(
-                flowerTrip(),
-                instant(() -> autoStage = "going to twiceTheFun for second shot"),
-                follow(follower, secondShot()),
-                // Shoot for at least SECOND_SHOOT_TIME, and keep going until only
-                // SECOND_PARK_RESERVE_MS of the 30s is left for parking.
-                shoot("second shot", () -> Math.max(SECOND_SHOOT_TIME, msLeft() - SECOND_PARK_RESERVE_MS)),
-                // secondShot() ends at twiceTheFun, not shootPose, so park from there.
-                instant(() -> autoStage = "parking (after second shot)"),
-                follow(follower, twiceThePark()));
+        Command flowerThenShootAgain =
+                sequential(
+                        flowerTrip(),
+                        instant(() -> autoStage = "going to twiceTheFun for second shot"),
+                        follow(follower, secondShot()),
+                        // Shoot for at least SECOND_SHOOT_TIME, and keep going until only
+                        // SECOND_PARK_RESERVE_MS of the 30s is left for parking.
+                        shoot(
+                                "second shot",
+                                () ->
+                                        Math.max(
+                                                SECOND_SHOOT_TIME,
+                                                msLeft() - SECOND_PARK_RESERVE_MS)),
+                        // secondShot() ends at twiceTheFun, not shootPose, so park from there.
+                        instant(() -> autoStage = "parking (after second shot)"),
+                        follow(follower, twiceThePark()));
         // Tag seen: shoot, then go to the flower if there's time (and SECOND_SHOOT is on),
         // otherwise park straight from shootPose.
-        Command shootThenContinue = sequential(
-                driveToShoot,
-                lazy(() -> {
-                    shooting = SECOND_SHOOT;
-                    if (shooting) {
-                        return shoot("launching tag " + newTagId, () -> SHOOT_TIME);
-                    }
-                    autoStage = "not shooting (SECOND_SHOOT off), waiting " + SHOOT_TIME + "ms";
-                    return waitMs(SHOOT_TIME);
-                }),
-                lazy(() -> {
-                    if (!shooting) {
-                        return parkFromShoot("no flower, SECOND_SHOOT off");
-                    }
-                    if (lowOnTime()) {
-                        return parkFromShoot("only " + msLeft() + "ms left, skipping flower");
-                    }
-                    if (tagSeenAtMs < EARLY_TAG_MS) {
-                        return flowerThenShootAgain;
-                    }
-                    return flowerThenPark;
-                }));
+        Command shootThenContinue =
+                sequential(
+                        driveToShoot,
+                        lazy(
+                                () -> {
+                                    shooting = SECOND_SHOOT;
+                                    if (shooting) {
+                                        return shoot("launching tag " + newTagId, () -> SHOOT_TIME);
+                                    }
+                                    autoStage =
+                                            "not shooting (SECOND_SHOOT off), waiting "
+                                                    + SHOOT_TIME
+                                                    + "ms";
+                                    return waitMs(SHOOT_TIME);
+                                }),
+                        lazy(
+                                () -> {
+                                    if (!shooting) {
+                                        return parkFromShoot("no flower, SECOND_SHOOT off");
+                                    }
+                                    if (lowOnTime()) {
+                                        return parkFromShoot(
+                                                "only " + msLeft() + "ms left, skipping flower");
+                                    }
+                                    if (tagSeenAtMs < EARLY_TAG_MS) {
+                                        return flowerThenShootAgain;
+                                    }
+                                    return flowerThenPark;
+                                }));
         // Tag never seen before time ran low: don't shoot, drive straight through to park.
-        Command noTagPark = sequential(
-                instant(() -> autoStage = "no " + allianceName() + " tag, parking without shooting"),
-                driveToShoot,
-                parkFromShoot("no tag seen"));
+        Command noTagPark =
+                sequential(
+                        instant(
+                                () ->
+                                        autoStage =
+                                                "no "
+                                                        + allianceName()
+                                                        + " tag, parking without shooting"),
+                        driveToShoot,
+                        parkFromShoot("no tag seen"));
         return sequential(
-                instant(() -> {
-                    watchingForNewTag = true;  // loop() sets newTagId when that tag shows up
-                    autoStage = "waiting for " + allianceName() + " AprilTag";
-                }),
+                instant(
+                        () -> {
+                            watchingForNewTag = true; // loop() sets newTagId when that tag shows up
+                            autoStage = "waiting for " + allianceName() + " AprilTag";
+                        }),
                 waitUntil(() -> newTagId >= 0 || lowOnTime()),
-                instant(() -> {
-                    watchingForNewTag = false;
-                    if (newTagId >= 0) {
-                        tagSeenAtMs = System.currentTimeMillis() - startTime;
-                    }
-                }),
+                instant(
+                        () -> {
+                            watchingForNewTag = false;
+                            if (newTagId >= 0) {
+                                tagSeenAtMs = System.currentTimeMillis() - startTime;
+                            }
+                        }),
                 lazy(() -> newTagId >= 0 ? shootThenContinue : noTagPark),
-                instant(() -> {
-                    intake.setPower(0);
-                    leftIntakeServo.setPower(0);
-                    rightIntakeServo.setPower(0);
-                    autoStage = "parked";
-                })
-        );
+                instant(
+                        () -> {
+                            intake.setPower(0);
+                            leftIntakeServo.setPower(0);
+                            rightIntakeServo.setPower(0);
+                            autoStage = "parked";
+                        }));
     }
-
 
     @Override
     public void stop() {
-        OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.autonomousEndPose = follower.pose(); // saves your position in that file
         limelight.stop();
     }
 
@@ -369,39 +407,40 @@ public abstract class AutoShootBASE extends OpMode {
 
         rightFlowerIntakeServo.setPosition(flowerHome());
         leftflowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.start();
-//        if (gamepad1.right_bumper) {
-//            long start = System.currentTimeMillis();
-//            while (System.currentTimeMillis() - start < 500) {
-//            }
-//            launcherTargetVelocity += 50;
-//            launcherMinVelocity += 50;
-//            telemetry.addData(
-//                    "Speed",
-//                    "target (%d), min (%d)",
-//                    launcherTargetVelocity,
-//                    launcherMinVelocity);
-//            telemetry.update();
-//        }
-//        if (gamepad1.right_trigger_pressed) {
-//            long start = System.currentTimeMillis();
-//            while (System.currentTimeMillis() - start < 500) {
-//            }
-//            launcherTargetVelocity += 50;
-//            launcherMinVelocity += 50;
-//            telemetry.addData(
-//                    "Speed",
-//                    "target (%d), min (%d)",
-//                    launcherTargetVelocity,
-//                    launcherMinVelocity);
-//            telemetry.update();
-//        }
+        //        if (gamepad1.right_bumper) {
+        //            long start = System.currentTimeMillis();
+        //            while (System.currentTimeMillis() - start < 500) {
+        //            }
+        //            launcherTargetVelocity += 50;
+        //            launcherMinVelocity += 50;
+        //            telemetry.addData(
+        //                    "Speed",
+        //                    "target (%d), min (%d)",
+        //                    launcherTargetVelocity,
+        //                    launcherMinVelocity);
+        //            telemetry.update();
+        //        }
+        //        if (gamepad1.right_trigger_pressed) {
+        //            long start = System.currentTimeMillis();
+        //            while (System.currentTimeMillis() - start < 500) {
+        //            }
+        //            launcherTargetVelocity += 50;
+        //            launcherMinVelocity += 50;
+        //            telemetry.addData(
+        //                    "Speed",
+        //                    "target (%d), min (%d)",
+        //                    launcherTargetVelocity,
+        //                    launcherMinVelocity);
+        //            telemetry.update();
+        //        }
     }
 
     @Override
@@ -435,9 +474,15 @@ public abstract class AutoShootBASE extends OpMode {
         telemetry.addData("Auto stage", autoStage);
         telemetry.addData("Time (s)", "%.1f", (System.currentTimeMillis() - startTime) / 1000.0);
         telemetry.addData("Tags already visible", knownTagIds);
-        telemetry.addData("New tag", newTagId >= 0
-                ? newTagId + " at " + tagSeenAtMs + "ms" + (tagSeenAtMs < EARLY_TAG_MS ? " (early: shoot twice)" : "")
-                : "none");
+        telemetry.addData(
+                "New tag",
+                newTagId >= 0
+                        ? newTagId
+                                + " at "
+                                + tagSeenAtMs
+                                + "ms"
+                                + (tagSeenAtMs < EARLY_TAG_MS ? " (early: shoot twice)" : "")
+                        : "none");
 
         if (launching) {
             if (launcher.getVelocity() > secondLauncherMinVelocity()) {
@@ -452,4 +497,3 @@ public abstract class AutoShootBASE extends OpMode {
         telemetry.update();
     }
 }
-

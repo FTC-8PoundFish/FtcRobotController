@@ -53,7 +53,9 @@ public class SecondConfig {
     public static int secondLauncherGap = DEFAULT_SECOND_LAUNCHER_GAP;
 
     public static int secondLauncherTargetVelocity() {
-        return secondLauncherTargetVelocity != 0 ? secondLauncherTargetVelocity : DEFAULT_SECOND_LAUNCHER_TARGET_VELOCITY;
+        return secondLauncherTargetVelocity != 0
+                ? secondLauncherTargetVelocity
+                : DEFAULT_SECOND_LAUNCHER_TARGET_VELOCITY;
     }
 
     public static int secondLauncherGap() {
@@ -63,5 +65,4 @@ public class SecondConfig {
     public static int secondLauncherMinVelocity() {
         return secondLauncherTargetVelocity() - secondLauncherGap();
     }
-
 }
