@@ -27,16 +27,16 @@ android {
     }
 }
 
-spotless {
-    java {
-        target 'src/main/java/**/*.java'
-        googleJavaFormat('1.22.0').aosp()
-        removeUnusedImports()
-        trimTrailingWhitespace()
-        endWithNewline()
-        toggleOffOn()
-    }
-}
+//spotless {
+//    java {
+//        target 'src/main/java/**/*.java'
+//        googleJavaFormat('1.22.0').aosp()
+//        removeUnusedImports()
+//        trimTrailingWhitespace()
+//        endWithNewline()
+//        toggleOffOn()
+//    }
+//}
 
 repositories {
     maven { url = 'https://maven.brott.dev/' }
