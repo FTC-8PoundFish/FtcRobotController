@@ -73,7 +73,7 @@ import org.firstinspires.ftc.teamcode.WindmillFeeder;
  * commented out for now. To bring it back, pass the alliance color (red = true/false)
  * into TagAimer.
  */
-@TeleOp(name = "DriveTest - NewGen", group = "OpMode")
+//@TeleOp(name = "DriveTest - NewGen", group = "OpMode")
 public class DriveTest extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;

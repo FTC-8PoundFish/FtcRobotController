@@ -16,7 +16,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "Berics TungTungTurretTest", group = "OpMode")
+//@TeleOp(name = "Berics TungTungTurretTest", group = "OpMode")
 public class EricsTest extends OpMode {
 
     // ==========================================

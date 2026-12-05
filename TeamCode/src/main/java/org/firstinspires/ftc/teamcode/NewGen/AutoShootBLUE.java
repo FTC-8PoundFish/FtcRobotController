@@ -7,7 +7,7 @@ import org.firstinspires.ftc.teamcode.AutoShootSecond;
 /*
  * AutoShootBASE, waiting for a blue AprilTag (38-45) before shooting.
  */
-@Autonomous(name = "AutoShootBLUE - NewGen", group = "OpMode")
+//@Autonomous(name = "AutoShootBLUE - NewGen", group = "OpMode")
 public class AutoShootBLUE extends AutoShootSecond {
     @Override
     protected String allianceName() {

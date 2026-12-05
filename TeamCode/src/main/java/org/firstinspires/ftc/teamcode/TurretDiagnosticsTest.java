@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "Turret Diagnostics Test", group = "Diagnostics")
+//@TeleOp(name = "Turret Diagnostics Test", group = "Diagnostics")
 public class TurretDiagnosticsTest extends OpMode {
 
     private Servo turret;

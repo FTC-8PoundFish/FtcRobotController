@@ -55,7 +55,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  *   Shots end early if needed so they never run into the last PARK_NOW_MS.
  * Tunables (SHOOT_HEADING, GARDEN_*) are in GardenConfig, tunable on FTC Dashboard.
  */
-@Autonomous(name = "ThreeTips", group = "OpMode")
+//@Autonomous(name = "ThreeTips", group = "OpMode")
 public class ThreeTips extends OpMode {
     protected long startTime;
     private int shootHeadingUsed = SHOOT_HEADING;
