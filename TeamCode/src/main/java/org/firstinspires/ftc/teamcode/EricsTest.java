@@ -16,6 +16,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import static org.firstinspires.ftc.config.BericBericConfig.*;
+
 @TeleOp(name = "Berics TungTungTurretTest", group = "OpMode")
 public class EricsTest extends OpMode {
 
@@ -44,7 +46,7 @@ public class EricsTest extends OpMode {
     // Turret gearing: 2.75 servo rotations per turret rotation
     private static final double TICKS_PER_REV = 0.55;
 
-    private static final double TURRET_CENTER = 0.774;
+
 
     // Hive locations
     protected final PoseFactory p = PoseFactory.degrees();
@@ -141,7 +143,7 @@ public class EricsTest extends OpMode {
 
         follower = Constants.create(hardwareMap);
 
-        follower.setPose(new Pose(0, 0, Math.toRadians(0)));
+        follower.setPose(new Pose(22.86, 22.86, Math.toRadians(0)));
 
         telemetry.addLine("Robot Initialized");
         telemetry.update();
