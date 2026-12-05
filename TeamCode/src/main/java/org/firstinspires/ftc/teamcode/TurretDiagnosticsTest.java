@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class TurretDiagnosticsTest extends OpMode {
 
     private Servo turret;
-    private double testPosition = 0.5;
+    private double testPosition = 0.786;
 
     @Override
     public void init() {
