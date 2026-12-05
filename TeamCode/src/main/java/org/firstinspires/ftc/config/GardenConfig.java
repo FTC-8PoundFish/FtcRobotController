@@ -16,7 +16,7 @@ public class GardenConfig {
 
     // Where AutoShootGarden parks (inches). Read when INIT is pressed.
     public static double GARDEN_PARK_X = 64;
-    public static double GARDEN_PARK_Y = 5;
+    public static double GARDEN_PARK_Y = 3;
 
     // After driving into the garden, rock back and forth to shake balls into the intake
     // (like holding x in DriveTest). Each rock backs up GARDEN_JIGGLE_INCHES and returns.

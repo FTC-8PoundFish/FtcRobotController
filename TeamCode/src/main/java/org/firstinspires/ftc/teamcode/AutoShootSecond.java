@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode;
 import com.pedropathing.follower.Follower;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
@@ -45,16 +46,16 @@ import static org.firstinspires.ftc.config.SecondConfig.SECOND_JIGGLE_INCHES;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_JIGGLE_STOP_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_DOWN_MS;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_FLOWER_Y;
-import static org.firstinspires.ftc.config.SecondConfig.secondLauncherMinVelocity;
-import static org.firstinspires.ftc.config.SecondConfig.secondLauncherTargetVelocity;
 import static org.firstinspires.ftc.config.TurretConfig.*;
+
 
 /*
  * Shared code for AutoShootRED and AutoShootBLUE. The only difference between them is which
  * AprilTags they wait for (allianceName() / isOurTag()).
  * Tunables are in SecondConfig (tunable on FTC Dashboard).
  */
-public abstract class AutoShootBASE extends OpMode {
+@Autonomous(name = "AutoShootSecond", group = "OpMode")
+public class AutoShootSecond extends OpMode {
 
     private long startTime;
 
@@ -65,11 +66,11 @@ public abstract class AutoShootBASE extends OpMode {
     private final PoseFactory p = PoseFactory.degrees();
     private final Pose startPose = p.of(144, 84, 0);
     // y from SecondConfig.SECOND_FLOWER_Y (FTC Dashboard), read when INIT is pressed.
-    private final Pose flowerPose = p.of(127, SECOND_FLOWER_Y, 0);
+    private final Pose flowerPose = p.of(124, SECOND_FLOWER_Y, 0);
     // move forward for 0 inches to shoot (shoot from startPose)
     private static final int forward = 0;
     private final Pose shootPose = p.of(144 - forward, 84, 0);
-    private final Pose park = p.of(127, 130, 0);
+    private final Pose park = p.of(131, 135, 0);
     private final Pose twiceTheFun = p.of(135,110, 33);
 
     private DcMotorEx launcher = null;
@@ -111,8 +112,10 @@ public abstract class AutoShootBASE extends OpMode {
     private boolean watchingForNewTag = false;
     private int newTagId = -1;
 
-    // "red" or "blue"; shown in telemetry.
-    protected abstract String allianceName();
+    // "red" or "blue"; shown in telemetry. AutoShootRED / AutoShootBLUE override this.
+    protected String allianceName() {
+        return "red or blue";
+    }
 
     // Whether this AprilTag ID is one of the tags we wait for before shooting.
     protected boolean isOurTag(int id) {
@@ -153,13 +156,13 @@ public abstract class AutoShootBASE extends OpMode {
     private Command shoot(String label, LongSupplier time) {
         return sequential(
                 instant(() -> {
-                    launcher.setVelocity(secondLauncherTargetVelocity());
+                    launcher.setVelocity(TurretVelocity);
                     launching = true;
                 }),
                 // Built when reached, so dashboard changes and the time left on the clock apply.
                 lazy(() -> {
                     long ms = time.getAsLong();
-                    autoStage = label + ":" + secondLauncherTargetVelocity() + " for " + ms + "ms";
+                    autoStage = label + ":" + TurretVelocity + " for " + ms + "ms";
                     return waitMs(ms);
                 }),
                 instant(() -> {
@@ -182,6 +185,7 @@ public abstract class AutoShootBASE extends OpMode {
                     // Flower down, same as dpad_down in DriveTest.
                     double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
                     leftflowerIntakeServo.setPosition(flowerDown);
+                    waitMs(0_777);
                     autoStage = "lowering flower";
                 }),
                 // Servos don't report position, so give them time to get all the way down.
@@ -346,9 +350,8 @@ public abstract class AutoShootBASE extends OpMode {
         leftflowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         telemetry.addData(
                 "Speed",
-                "target (%d), min (%d) flower_left (%f)",
-                secondLauncherTargetVelocity(),
-                secondLauncherMinVelocity(),
+                "target (%d), flower_left (%f)",
+                TurretVelocity,
                 leftflowerIntakeServo.getPosition());
         telemetry.update();
 
@@ -405,7 +408,7 @@ public abstract class AutoShootBASE extends OpMode {
     @Override
     public void loop() {
         neoWindmill.setPower(0.4);
-        launcher.setVelocity(secondLauncherTargetVelocity());
+        launcher.setVelocity(TurretVelocity);
         intake.setPower(1);
 
         follower.update();
@@ -426,8 +429,14 @@ public abstract class AutoShootBASE extends OpMode {
         if (launching) {
             boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
                     <= Math.abs(TurretGap);
-            if (atSpeed) {
-                telemetry.addLine("Blocker Opening");
+            // If the launcher still isn't at speed MaxBlockerWaitTime ms after our tag was
+            // seen, launch anyway rather than waste the shot.
+            long msSinceTag = tagSeenAtMs < 0 ? 0
+                    : (System.currentTimeMillis() - startTime) - tagSeenAtMs;
+            boolean waitedLongEnough = tagSeenAtMs >= 0 && msSinceTag >= MaxBlockerWaitTime;
+            if (atSpeed || waitedLongEnough) {
+                telemetry.addLine(atSpeed ? "Blocker Opening"
+                        : "Blocker Opening (not at speed, waited " + msSinceTag + "ms since tag)");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
             }

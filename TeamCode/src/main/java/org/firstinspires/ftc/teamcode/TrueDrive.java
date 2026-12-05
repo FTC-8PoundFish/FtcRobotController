@@ -205,12 +205,10 @@ public class TrueDrive extends OpMode {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
         if (turretUp && !turretDown && turretPos<0.5){
-            turretPos += 0.15;
-            setTurret(turretPos);
+            setTurret(turretPos+0.20);
         }
         if (!turretUp && turretDown && turretPos>0.25){
-            turretPos -= 0.15;
-            setTurret(turretPos);
+            setTurret(turretPos-0.20);
         }
         telemetry.addData("PosNow", turret.getPosition());
     }

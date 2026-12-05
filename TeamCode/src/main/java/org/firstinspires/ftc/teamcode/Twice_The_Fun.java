@@ -6,7 +6,9 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherGap;
 import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
+import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 
 /*
  * Garden auto (see GardenAutoBase), then:
@@ -15,8 +17,8 @@ import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelo
  *   26s     park
  */
 @Autonomous(name = "Twice_The_Fun", group = "OpMode")
-public class AutoShootGarden extends GardenAutoBase {
-    private final Pose seccondPose = p.of(32,34,200);
+public class Twice_The_Fun extends GardenAutoBase {
+    private final Pose seccondPose = p.of(32,34,230);
 
     private boolean boom = false;
     private boolean kaboom = false;
@@ -38,9 +40,13 @@ public class AutoShootGarden extends GardenAutoBase {
         }
         if (elapsed > 18_000 && elapsed < 25_000) {
             launcher.setVelocity(autoLauncherTargetVelocity());
-            blocker.setPosition(0.3);
-            neoWindmill.setPower(1);
-            intakePower += 0.5;
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(autoLauncherTargetVelocity()))
+                    <= Math.abs(autoLauncherGap);
+            if (atSpeed) {
+                telemetry.addLine("Blocker Opening");
+                blocker.setPosition(BlockerOpen);
+                neoWindmill.setPower(1);
+            }
         }
         if (!kaboom && elapsed > 25_000) {
             kaboom = true;

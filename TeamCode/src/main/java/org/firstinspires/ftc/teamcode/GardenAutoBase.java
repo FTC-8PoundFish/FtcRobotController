@@ -26,18 +26,9 @@ import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherGap;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherMinVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.autoLauncherTargetVelocity;
-import static org.firstinspires.ftc.config.LauncherConfig.forward;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_DRIVE_MAX_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_HALF_MS;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_INCHES;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_JIGGLE_TIMES;
-import static org.firstinspires.ftc.config.GardenConfig.SHOOT_HEADING;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_X;
-import static org.firstinspires.ftc.config.GardenConfig.GARDEN_PARK_Y;
+import static org.firstinspires.ftc.config.GardenConfig.*;
 import static org.firstinspires.ftc.config.TurretConfig.*;
+import static org.firstinspires.ftc.config.LauncherConfig.*;
 
 /*
  * Shared part of the garden autos (AutoShootGarden, AutoShootFirstTRUE):
@@ -170,7 +161,7 @@ public abstract class GardenAutoBase extends OpMode {
         if (!samePose(startPose, shootPose)) {
             schedule(follow(follower, startToShoot()));
         }
-        int speed = autoLauncherTargetVelocity();
+        int speed = TurretVelocity;
         if (speed < 100) {
             throw new RuntimeException("wrong speed " + speed);
         }
@@ -189,8 +180,8 @@ public abstract class GardenAutoBase extends OpMode {
         long elapsed = System.currentTimeMillis() - startTime;
         telemetry.addData("Phase", phase);
         telemetry.addData("Time (s)", "%.1f", elapsed / 1000.0);
-        telemetry.addData("Launcher", "target %d, min %d, actual %.0f",
-                autoLauncherTargetVelocity(), autoLauncherMinVelocity(), launcher.getVelocity());
+        telemetry.addData("Launcher", "target %d,actual %.0f",
+                TurretVelocity, launcher.getVelocity());
         telemetry.addData("Shoot heading (deg)", "using %d (dashboard now %d)",
                 shootHeadingUsed, SHOOT_HEADING);
         telemetry.addData("X", follower.pose().x());
@@ -224,8 +215,8 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(autoLauncherTargetVelocity()))
-                    <= Math.abs(autoLauncherGap);
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+                    <= Math.abs(TurretGap);
             if (atSpeed) {
                 telemetry.addLine("Blocker Opening");
                 blocker.setPosition(BlockerOpen);
