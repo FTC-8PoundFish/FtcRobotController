@@ -45,13 +45,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
-import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
-import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
-import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
-import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
-import static org.firstinspires.ftc.config.TurretConfig.windmillSpeed;
-import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
+import static org.firstinspires.ftc.config.TurretConfig.*;
+
 
 
 
@@ -73,13 +68,18 @@ public class TrueDrive extends OpMode {
     private static final double TURRET_MANUAL_PER_SEC = 0.09;
     // Longest loop time counted toward one step, so a slow loop can't turn into a jump.
     private static final double TURRET_MAX_STEP_DT = 0.05;
+    // Manual turret limits (servo position), same range as the old click steps used.
     private DcMotor intake = null;
     private Servo blocker = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
     double flowerPos;
+    boolean noHolding = true;
     // Last flower button action and when it happened, for telemetry.
     private String lastFlowerAction = "none";
     private double lastFlowerActionTime = -1;
+    // Turret position in 45-degree steps from TURRET_BASE: -2 = TURRET_MIN (-90 deg),
+    // 0 = TURRET_BASE, +2 = TURRET_MAX (+90 deg).
+    private int turretStep = 0;
     // Holding dpad_up/down this long (seconds) switches from a click to a slow move.
     private static final double FLOWER_LONG_PRESS_SEC = 0.4;
     // Slow flower speed while long-pressed: servo position change per second.
@@ -88,8 +88,7 @@ public class TrueDrive extends OpMode {
     private boolean flowerPressedDown = false; // true = dpad_down press, false = dpad_up
     private double loopDt = 0;
 
-    private static final double turretHome = TurretBase;
-    double turretPos = turretHome;
+    double turretPos = TURRET_BASE;
 
     private final RobotRocker rocker = new RobotRocker();
     private Servo flowerIntakeServo = null;
@@ -124,7 +123,7 @@ public class TrueDrive extends OpMode {
         blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
-        turret.setPosition(turretHome);
+        turret.setPosition(TURRET_BASE);
         intake.setZeroPowerBehavior(BRAKE);
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
@@ -200,17 +199,36 @@ public class TrueDrive extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
     }
 
-    // Manual turret: dpad_left / dpad_right turn the turret slowly while held.
+    // Manual turret: each press of dpad_left / dpad_right turns the turret about 45 degrees.
+    // TURRET_MIN..TURRET_BASE is 90 degrees and TURRET_BASE..TURRET_MAX is 90 degrees, so there
+    // are 5 positions: MIN, halfway to BASE, BASE, halfway to MAX, MAX.
     private void handleTurret() {
         boolean turretUp = gamepad1.dpad_left;
         boolean turretDown = gamepad1.dpad_right;
-        if (turretUp && !turretDown && turretPos<0.5){
-            setTurret(turretPos+0.20);
+        // One step per press: act only when a button goes down, and not while both are held.
+        if (noHolding && turretUp != turretDown) {
+            noHolding = false;
+            if (turretUp) {
+                turretStep = Math.min(2, turretStep + 1);
+            } else {
+                turretStep = Math.max(-2, turretStep - 1);
+            }
+            setTurret(turretStepPosition(turretStep));
         }
-        if (!turretUp && turretDown && turretPos>0.25){
-            setTurret(turretPos-0.20);
+        if (!turretUp && !turretDown) {
+            noHolding = true;
         }
-        telemetry.addData("PosNow", turret.getPosition());
+        telemetry.addData("Turret", "step %d (%d deg), pos %.3f",
+                turretStep, turretStep * 45, turret.getPosition());
+    }
+
+    // Servo position for a 45-degree step (-2..2). Each side of TURRET_BASE is split in half,
+    // since MIN..BASE and BASE..MAX may cover different servo ranges.
+    private static double turretStepPosition(int step) {
+        if (step < 0) {
+            return TURRET_BASE + (TURRET_BASE - TURRET_MIN) * step / 2.0;
+        }
+        return TURRET_BASE + (TURRET_MAX - TURRET_BASE) * step / 2.0;
     }
 
     // Mecanum drive from the sticks, plus rocking (Y with sticks centered).

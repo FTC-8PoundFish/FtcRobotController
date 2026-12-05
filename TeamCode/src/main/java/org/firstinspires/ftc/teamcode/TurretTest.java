@@ -33,7 +33,7 @@ import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
 import static org.firstinspires.ftc.config.TurretConfig.TurretVelocity;
 import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
-import static org.firstinspires.ftc.config.TurretConfig.TurretBase;
+import static org.firstinspires.ftc.config.TurretConfig.TURRET_BASE;
 import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -56,7 +56,7 @@ public class TurretTest extends OpMode {
     private Servo turret = null;
     boolean stopIntake = false;
     boolean thisIsSoWeDontGetAPenalty = false;
-    private double turretPos = TurretBase;
+    private double turretPos = TURRET_BASE;
     private double lastLoopTime = -1;
     private long rightBumperHeldSince = -1;
     private boolean intakeLatchedOn = false;

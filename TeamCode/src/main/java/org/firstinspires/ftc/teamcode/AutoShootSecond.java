@@ -60,6 +60,8 @@ public class AutoShootSecond extends OpMode {
     private long startTime;
 
     private boolean launching = false;
+    // Time (ms after start) the MaxBlockerWaitTime fallback counts from; set in shoot().
+    private long blockerWaitFromMs = 0;
     // SECOND_SHOOT as read at shootPose; also decides whether we go to the flower after.
     private boolean shooting = false;
     private Follower follower;
@@ -153,10 +155,14 @@ public class AutoShootSecond extends OpMode {
 
     // Shoot for SHOOT_TIME at the SecondConfig launcher speed, then stop the launcher.
     // Built fresh each time.
-    private Command shoot(String label, LongSupplier time) {
+    // fromTag: true for the first shot, where the MaxBlockerWaitTime fallback counts from when
+    // our AprilTag was seen; false (second shot) counts from when this shooting stage starts.
+    private Command shoot(String label, LongSupplier time, boolean fromTag) {
         return sequential(
                 instant(() -> {
                     launcher.setVelocity(TurretVelocity);
+                    long now = System.currentTimeMillis() - startTime;
+                    blockerWaitFromMs = fromTag && tagSeenAtMs >= 0 ? tagSeenAtMs : now;
                     launching = true;
                 }),
                 // Built when reached, so dashboard changes and the time left on the clock apply.
@@ -254,7 +260,7 @@ public class AutoShootSecond extends OpMode {
                 follow(follower, secondShot()),
                 // Shoot for at least SECOND_SHOOT_TIME, and keep going until only
                 // SECOND_PARK_RESERVE_MS of the 30s is left for parking.
-                shoot("second shot", () -> Math.max(SECOND_SHOOT_TIME, msLeft() - SECOND_PARK_RESERVE_MS)),
+                shoot("second shot", () -> Math.max(SECOND_SHOOT_TIME, msLeft() - SECOND_PARK_RESERVE_MS), false),
                 // secondShot() ends at twiceTheFun, not shootPose, so park from there.
                 instant(() -> autoStage = "parking (after second shot)"),
                 follow(follower, twiceThePark()));
@@ -265,7 +271,7 @@ public class AutoShootSecond extends OpMode {
                 lazy(() -> {
                     shooting = SECOND_SHOOT;
                     if (shooting) {
-                        return shoot("launching tag " + newTagId, () -> SHOOT_TIME);
+                        return shoot("launching tag " + newTagId, () -> SHOOT_TIME, true);
                     }
                     autoStage = "not shooting (SECOND_SHOOT off), waiting " + SHOOT_TIME + "ms";
                     return waitMs(SHOOT_TIME);
@@ -429,14 +435,13 @@ public class AutoShootSecond extends OpMode {
         if (launching) {
             boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
                     <= Math.abs(TurretGap);
-            // If the launcher still isn't at speed MaxBlockerWaitTime ms after our tag was
-            // seen, launch anyway rather than waste the shot.
-            long msSinceTag = tagSeenAtMs < 0 ? 0
-                    : (System.currentTimeMillis() - startTime) - tagSeenAtMs;
-            boolean waitedLongEnough = tagSeenAtMs >= 0 && msSinceTag >= MaxBlockerWaitTime;
+            // If the launcher still isn't at speed MaxBlockerWaitTime ms after blockerWaitFromMs
+            // (first shot: tag seen; second shot: stage start), launch anyway.
+            long msWaited = (System.currentTimeMillis() - startTime) - blockerWaitFromMs;
+            boolean waitedLongEnough = msWaited >= MaxBlockerWaitTime;
             if (atSpeed || waitedLongEnough) {
                 telemetry.addLine(atSpeed ? "Blocker Opening"
-                        : "Blocker Opening (not at speed, waited " + msSinceTag + "ms since tag)");
+                        : "Blocker Opening (not at speed, waited " + msWaited + "ms)");
                 blocker.setPosition(BlockerOpen);
                 neoWindmill.setPower(1);
             }

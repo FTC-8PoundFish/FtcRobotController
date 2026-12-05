@@ -14,7 +14,7 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config
 public class LauncherConfig {
-    private static final int DEFAULT_LAUNCHER_TARGET_VELOCITY = 1420;
+    private static final int DEFAULT_LAUNCHER_TARGET_VELOCITY = 1423;
     private static final int DEFAULT_LAUNCHER_GAP = 55;
 
     private static final int DEFAULT_AUTO_LAUNCHER_TARGET_VELOCITY = 1408;
