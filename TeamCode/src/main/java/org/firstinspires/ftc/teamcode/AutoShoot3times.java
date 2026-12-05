@@ -39,7 +39,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * next (shoot again from a second pose, or park).
  * Tunables (SHOOT_HEADING, GARDEN_*) are in GardenConfig, tunable on FTC Dashboard.
  */
-@Autonomous(name = "AutoShoot3times", group = "OpMode")
+//@Autonomous(name = "AutoShoot3times", group = "OpMode")
 public class AutoShoot3times extends OpMode {
     protected long startTime;
     private int shootHeadingUsed = SHOOT_HEADING;

@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.GardenAutoBase;
  *   18-26s  shoot again
  *   26s     park
  */
-@Autonomous(name = "Twice_The_Fun - NewGen", group = "OpMode")
+//@Autonomous(name = "Twice_The_Fun - NewGen", group = "OpMode")
 public class AutoShootGarden extends GardenAutoBase {
     private final Pose seccondPose = p.of(32, 34, 216);
 

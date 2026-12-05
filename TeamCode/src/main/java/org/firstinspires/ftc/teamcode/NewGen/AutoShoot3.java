@@ -42,7 +42,7 @@ import org.firstinspires.ftc.teamcode.WindmillFeeder;
  * next (shoot again from a second pose, or park).
  * Tunables (SHOOT_HEADING, GARDEN_*) are in GardenConfig, tunable on FTC Dashboard.
  */
-@Autonomous(name = "AutoShoot3 - NewGen", group = "OpMode")
+//@Autonomous(name = "AutoShoot3 - NewGen", group = "OpMode")
 public class AutoShoot3 extends OpMode {
     protected long startTime;
     private int shootHeadingUsed = SHOOT_HEADING;

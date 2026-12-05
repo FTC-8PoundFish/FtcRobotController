@@ -42,7 +42,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-@TeleOp(name = "TurretTest", group = "OpMode")
+//@TeleOp(name = "TurretTest", group = "OpMode")
 public class TurretTest extends OpMode {
     // Manual turret speed: servo position change per second while dpad_up / dpad_down is held
     // (0.05 = 5% of the servo's travel per second). Lower it to turn even slower.

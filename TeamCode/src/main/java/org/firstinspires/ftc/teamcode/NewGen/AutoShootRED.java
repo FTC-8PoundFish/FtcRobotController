@@ -7,7 +7,7 @@ import org.firstinspires.ftc.teamcode.AutoShootSecond;
 /*
  * AutoShootBASE, waiting for a red AprilTag (30-37) before shooting.
  */
-@Autonomous(name = "AutoShootRED - NewGen", group = "OpMode")
+//@Autonomous(name = "AutoShootRED - NewGen", group = "OpMode")
 public class AutoShootRED extends AutoShootSecond {
     @Override
     protected String allianceName() {
