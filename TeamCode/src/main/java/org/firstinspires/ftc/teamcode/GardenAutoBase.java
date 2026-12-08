@@ -62,6 +62,8 @@ public abstract class GardenAutoBase extends OpMode {
 
     // Launcher, blocker, windmill and intake (also used by the subclasses).
     protected Flywheel flywheel = null;
+    // Big Driver Station warning when the battery is under 12 V (BatteryConfig).
+    protected BatteryCheck battery;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo flowerIntakeServo = null;
     protected double intakePower;
@@ -262,6 +264,8 @@ public abstract class GardenAutoBase extends OpMode {
         follower.update();
         // Launcher (with TurretConfig.launcherPidf()), blocker closed, windmill off, intake.
         flywheel = new Flywheel(hardwareMap);
+        battery = new BatteryCheck(hardwareMap);
+        battery.report(telemetry, gamepad1, gamepad2);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
@@ -274,6 +278,7 @@ public abstract class GardenAutoBase extends OpMode {
 
     @Override
     public void init_loop() {
+        battery.report(telemetry, gamepad1, gamepad2);
         updateTag();
         telemetry.addData("Hive tag 34-41", tagVisible
                 ? String.format("%d, tx %.1f, ty %.1f", tipTagId, tagTx, tagTy) : "not in view");
@@ -298,6 +303,8 @@ public abstract class GardenAutoBase extends OpMode {
 
     @Override
     public void loop() {
+        // First, so a low-battery warning is at the top of the screen.
+        battery.report(telemetry, gamepad1, gamepad2);
         flywheel.setIntake(1);
         flywheel.setWindmill(0.4);
 

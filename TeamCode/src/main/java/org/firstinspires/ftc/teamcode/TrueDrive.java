@@ -34,6 +34,8 @@ import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -41,6 +43,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
 import static org.firstinspires.ftc.config.TurretConfig.*;
@@ -96,6 +100,8 @@ public class TrueDrive extends OpMode {
 
 
     private Follower follower;
+    // Big Driver Station warning when the battery is under 12 V (BatteryConfig).
+    private BatteryCheck battery;
 
 
     @Override
@@ -105,6 +111,13 @@ public class TrueDrive extends OpMode {
 
     @Override
     public void init() {
+        // Send telemetry to the FTC Dashboard too (every 25 ms), so the launcher's target,
+        // velocity and current can be graphed and recorded while shooting.
+        FtcDashboard.getInstance().setTelemetryTransmissionInterval(25);
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        battery = new BatteryCheck(hardwareMap);
+        battery.report(telemetry, gamepad1, gamepad2);
+
         // Initialize the hardware variables. Note that the strings used here as parameters
         // to 'get' must correspond to the names assigned during the robot configuration
         // step (using the FTC Robot Controller app on the phone).
@@ -156,7 +169,14 @@ public class TrueDrive extends OpMode {
     }
 
     @Override
+    public void init_loop() {
+        battery.report(telemetry, gamepad1, gamepad2);
+    }
+
+    @Override
     public void loop() {
+        // First, so a low-battery warning is at the top of the screen.
+        battery.report(telemetry, gamepad1, gamepad2);
         // Time since the last loop, used by the slow manual turret and flower moves.
         double now = getRuntime();
         loopDt = lastLoopTime < 0 ? 0 : now - lastLoopTime;
@@ -359,6 +379,10 @@ public class TrueDrive extends OpMode {
     void launch() {
         String speed = flywheel.getVelocity() + ":" + DriveVelocity + ": " + (DriveVelocity - TurretGap);
         telemetry.addData("Launcher Speed", speed);
+        // Plain numbers for the dashboard graph.
+        telemetry.addData("target", gamepad1.right_bumper ? DriveVelocity : 0);
+        telemetry.addData("velocity", Math.abs(flywheel.getVelocity()));
+        telemetry.addData("current (A)", flywheel.launcher.getCurrent(CurrentUnit.AMPS));
         if (gamepad1.right_bumper) {
             flywheel.spinUp(DriveVelocity);
             if (rightBumperHeldSince < 0) {

@@ -41,6 +41,8 @@ public class FlywheelTuner extends OpMode {
     // Launcher, blocker, windmill and intake. Its PIDF is replaced by FlywheelTunerConfig's
     // on the first loop (applyPidfIfChanged()).
     private Flywheel flywheel;
+    // Big Driver Station warning when the battery is under 12 V (BatteryConfig).
+    private BatteryCheck battery;
 
     private boolean launcherOn = false;
     private boolean aWasDown = false;
@@ -71,12 +73,23 @@ public class FlywheelTuner extends OpMode {
         // Send to the dashboard every 25 ms (default 100 ms) so each ball's dip shows separately.
         FtcDashboard.getInstance().setTelemetryTransmissionInterval(25);
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        battery = new BatteryCheck(hardwareMap);
+        battery.report(telemetry, gamepad1);
         telemetry.addLine("A = launcher on/off, hold B = measure max, hold RB = feed, RT = blocker toggle, X = reset stats");
         telemetry.update();
     }
 
     @Override
+    public void init_loop() {
+        battery.report(telemetry, gamepad1);
+        telemetry.addLine("A = launcher on/off, hold B = measure max, hold RB = feed, RT = blocker toggle, X = reset stats");
+    }
+
+    @Override
     public void loop() {
+        // First, so a low-battery warning is at the top of the screen. Tuning on a low battery
+        // gives misleading results (the launcher can't reach its target).
+        battery.report(telemetry, gamepad1);
         double now = getRuntime();
 
         if (gamepad1.a && !aWasDown) {

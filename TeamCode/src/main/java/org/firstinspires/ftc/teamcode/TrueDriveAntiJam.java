@@ -113,6 +113,8 @@ public class TrueDriveAntiJam extends OpMode {
 
 
     private Follower follower;
+    // Big Driver Station warning when the battery is under 12 V (BatteryConfig).
+    private BatteryCheck battery;
 
 
     @Override
@@ -122,6 +124,8 @@ public class TrueDriveAntiJam extends OpMode {
 
     @Override
     public void init() {
+        battery = new BatteryCheck(hardwareMap);
+        battery.report(telemetry, gamepad1, gamepad2);
         // Initialize the hardware variables. Note that the strings used here as parameters
         // to 'get' must correspond to the names assigned during the robot configuration
         // step (using the FTC Robot Controller app on the phone).
@@ -178,7 +182,14 @@ public class TrueDriveAntiJam extends OpMode {
     }
 
     @Override
+    public void init_loop() {
+        battery.report(telemetry, gamepad1, gamepad2);
+    }
+
+    @Override
     public void loop() {
+        // First, so a low-battery warning is at the top of the screen.
+        battery.report(telemetry, gamepad1, gamepad2);
         // Time since the last loop, used by the slow manual turret and flower moves.
         double now = getRuntime();
         loopDt = lastLoopTime < 0 ? 0 : now - lastLoopTime;

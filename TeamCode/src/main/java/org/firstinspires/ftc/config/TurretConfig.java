@@ -26,7 +26,7 @@ public class TurretConfig {
 
     // Launcher targets (ticks/s), each ~50 below its value with the old PIDF
     // (1398, 1438, 1390, 1388).
-    public static int TurretVelocity = 1350;
+    public static int TurretVelocity = 1370;
     public static int DriveVelocity = 1388;
 
     public static int TurretAutoSecondVelocity = 1340;

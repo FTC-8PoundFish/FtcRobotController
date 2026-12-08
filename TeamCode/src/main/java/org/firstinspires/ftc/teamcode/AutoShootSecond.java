@@ -76,6 +76,8 @@ public class AutoShootSecond extends OpMode {
 
     // Launcher, blocker, windmill and intake.
     private Flywheel flywheel = null;
+    // Big Driver Station warning when the battery is under 12 V (BatteryConfig).
+    private BatteryCheck battery;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo flowerIntakeServo = null;
     double intakePower;
@@ -354,6 +356,8 @@ public class AutoShootSecond extends OpMode {
         // Flower setup, copied from DriveTest.
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
+        battery = new BatteryCheck(hardwareMap);
+        battery.report(telemetry, gamepad1, gamepad2);
         telemetry.addData(
                 "Speed",
                 "target (%d), flower_left (%f)",
@@ -370,6 +374,7 @@ public class AutoShootSecond extends OpMode {
 
     @Override
     public void init_loop() {
+        battery.report(telemetry, gamepad1, gamepad2);
         int id = updateTags();
         telemetry.addData("Our tag in view", id >= 0 ? "yes, " + id : "no");
         telemetry.update();
@@ -383,6 +388,8 @@ public class AutoShootSecond extends OpMode {
 
     @Override
     public void loop() {
+        // First, so a low-battery warning is at the top of the screen.
+        battery.report(telemetry, gamepad1, gamepad2);
         flywheel.setWindmill(0.4);
         flywheel.spinUp(shotVelocity());
         flywheel.setIntake(1);

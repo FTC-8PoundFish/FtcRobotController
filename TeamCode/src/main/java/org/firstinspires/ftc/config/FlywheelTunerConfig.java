@@ -29,7 +29,7 @@ public class FlywheelTunerConfig {
     // Launcher target (ticks/s) and the "at speed" band, same meaning as TurretConfig.
     // 1350 is about what the old PIDF really ran at with its 1398 target; 1398 also scored all
     // 4 with P = 60, but with P = 80 one ball overshot.
-    public static double TARGET_VELOCITY = 1350;
+    public static double TARGET_VELOCITY = 1370;
     public static double GAP = 55;
 
     // Feeding while right bumper is held: windmill (pollen path) and intake both run at
