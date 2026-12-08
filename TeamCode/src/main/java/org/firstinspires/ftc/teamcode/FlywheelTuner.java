@@ -8,17 +8,13 @@ import static org.firstinspires.ftc.config.FlywheelTunerConfig.GATE_FEED;
 import static org.firstinspires.ftc.config.FlywheelTunerConfig.I;
 import static org.firstinspires.ftc.config.FlywheelTunerConfig.P;
 import static org.firstinspires.ftc.config.FlywheelTunerConfig.TARGET_VELOCITY;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
@@ -42,10 +38,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  */
 @TeleOp(name = "FlywheelTuner", group = "OpMode")
 public class FlywheelTuner extends OpMode {
-    private DcMotorEx launcher;
-    private DcMotor neoWindmill;
-    private DcMotor intake;
-    private Servo blocker;
+    // Launcher, blocker, windmill and intake. Its PIDF is replaced by FlywheelTunerConfig's
+    // on the first loop (applyPidfIfChanged()).
+    private Flywheel flywheel;
 
     private boolean launcherOn = false;
     private boolean aWasDown = false;
@@ -69,18 +64,8 @@ public class FlywheelTuner extends OpMode {
     @Override
     public void init() {
         // Same hardware setup as TrueDrive / the autos.
-        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
-        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
-        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
-        neoWindmill.setPower(0);
-        intake = hardwareMap.get(DcMotor.class, "intake");
-        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        intake.setPower(0);
-        blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(BlockerBase);
+        flywheel = new Flywheel(hardwareMap);
+        flywheel.setIntake(0);
 
         // Send telemetry to both the Driver Station and the dashboard (for graphs).
         // Send to the dashboard every 25 ms (default 100 ms) so each ball's dip shows separately.
@@ -102,26 +87,26 @@ public class FlywheelTuner extends OpMode {
             resetStats();
         }
 
-        double velocity = Math.abs(launcher.getVelocity());
+        double velocity = Math.abs(flywheel.getVelocity());
 
         if (gamepad1.b) {
             // Full power with no PID, to find the real top speed for F.
             if (!measuring) {
                 measuring = true;
                 maxMeasured = 0;
-                launcher.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                flywheel.launcher.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             }
-            launcher.setPower(1);
+            flywheel.launcher.setPower(1);
             maxMeasured = Math.max(maxMeasured, velocity);
         } else {
             if (measuring) {
                 measuring = false;
-                launcher.setPower(0);
-                launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                flywheel.launcher.setPower(0);
+                flywheel.launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
                 sentF = Double.NaN;  // mode change: resend PIDF below
             }
             applyPidfIfChanged();
-            launcher.setVelocity(launcherOn ? TARGET_VELOCITY : 0);
+            flywheel.spinUp(launcherOn ? TARGET_VELOCITY : 0);
         }
 
         // Feeding.
@@ -134,16 +119,20 @@ public class FlywheelTuner extends OpMode {
         }
         rtWasDown = gamepad1.right_trigger_pressed;
         if (feeding) {
-            blocker.setPosition(BlockerOpen);
+            flywheel.openBlocker();
             // Pollen path (windmill) and intake together: the 4th ball sits outside the pollen
             // path tube, so only the intake can push it in.
             double feedPower = !GATE_FEED || inBand ? FEED_POWER : 0;
-            neoWindmill.setPower(feedPower);
-            intake.setPower(feedPower);
+            flywheel.setWindmill(feedPower);
+            flywheel.setIntake(feedPower);
         } else {
-            blocker.setPosition(blockerToggledOpen ? BlockerOpen : BlockerBase);
-            neoWindmill.setPower(0);
-            intake.setPower(0);
+            if (blockerToggledOpen) {
+                flywheel.openBlocker();
+            } else {
+                flywheel.closeBlocker();
+            }
+            flywheel.setWindmill(0);
+            flywheel.setIntake(0);
         }
 
         // Burst stats: a drop below the band while the launcher runs counts as a shot.
@@ -169,7 +158,7 @@ public class FlywheelTuner extends OpMode {
         telemetry.addData("target", launcherOn && !measuring ? TARGET_VELOCITY : 0);
         telemetry.addData("velocity", velocity);
         telemetry.addData("error", (launcherOn ? TARGET_VELOCITY : 0) - velocity);
-        telemetry.addData("current (A)", launcher.getCurrent(CurrentUnit.AMPS));
+        telemetry.addData("current (A)", flywheel.launcher.getCurrent(CurrentUnit.AMPS));
 
         telemetry.addData("Mode", measuring ? "MEASURING full power" : launcherOn ? "ON" : "off");
         telemetry.addData("PIDF", "P %.2f  I %.2f  D %.2f  F %.2f", P, I, D, F);
@@ -187,7 +176,7 @@ public class FlywheelTuner extends OpMode {
     // Only write PIDF to the hub when a value changed (each write is a hub command).
     private void applyPidfIfChanged() {
         if (P != sentP || I != sentI || D != sentD || F != sentF) {
-            launcher.setVelocityPIDFCoefficients(P, I, D, F);
+            flywheel.setPidf(new PIDFCoefficients(P, I, D, F));
             sentP = P;
             sentI = I;
             sentD = D;
@@ -203,9 +192,7 @@ public class FlywheelTuner extends OpMode {
 
     @Override
     public void stop() {
-        launcher.setPower(0);
-        neoWindmill.setPower(0);
-        intake.setPower(0);
-        blocker.setPosition(BlockerBase);
+        flywheel.launcher.setPower(0);
+        flywheel.stop();
     }
 }

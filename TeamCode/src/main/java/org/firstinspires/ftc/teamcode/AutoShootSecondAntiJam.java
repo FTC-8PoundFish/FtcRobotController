@@ -14,8 +14,6 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import static org.firstinspires.ftc.config.AntiJamConfig.INTAKE_JAM_AMPS;
@@ -34,7 +32,6 @@ import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
 
-import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.SecondConfig.SECOND_SHOOT;
@@ -121,13 +118,12 @@ public class AutoShootSecondAntiJam extends OpMode {
     private final Pose park = p.of(131, 135, 0);
     private final Pose twiceTheFun = p.of(135,110, 33);
 
-    private DcMotorEx launcher = null;
+    // Launcher, blocker, windmill and intake.
+    private Flywheel flywheel = null;
+    // flywheel.intake, kept as its own name for the anti-jam (current readings).
     private DcMotorEx intake = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo flowerIntakeServo = null;
-    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
-    private Servo blocker = null;
-    private DcMotor neoWindmill = null;
     double intakePower;
 
     private GoBildaPinpointDriver odo;
@@ -210,7 +206,7 @@ public class AutoShootSecondAntiJam extends OpMode {
         return sequential(
                 instant(() -> {
                     secondShot = !fromTag;
-                    launcher.setVelocity(shotVelocity());
+                    flywheel.spinUp(shotVelocity());
                     long now = System.currentTimeMillis() - startTime;
                     blockerWaitFromMs = fromTag && tagSeenAtMs >= 0 ? tagSeenAtMs : now;
                     launching = true;
@@ -223,8 +219,8 @@ public class AutoShootSecondAntiJam extends OpMode {
                 }),
                 instant(() -> {
                     launching = false;
-                    launcher.setVelocity(0);
-                    blocker.setPosition(BlockerBase);
+                    flywheel.stopLauncher();
+                    flywheel.closeBlocker();
                 }));
     }
 
@@ -399,18 +395,13 @@ public class AutoShootSecondAntiJam extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
         follower.update();
-        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
-        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
-        neoWindmill.setPower(0);
-        // Intake and flower setup, copied from DriveTest.
-        intake = hardwareMap.get(DcMotorEx.class, "intake");
-        intake.setZeroPowerBehavior(BRAKE);
+        // Launcher (with TurretConfig.launcherPidf()), blocker closed, windmill off, intake.
+        flywheel = new Flywheel(hardwareMap);
+        intake = flywheel.intake;
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         // isOverCurrent() turns true above this current; used by the anti-jam.
         intake.setCurrentAlert(INTAKE_JAM_AMPS, CurrentUnit.AMPS);
-        blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(BlockerBase);
+        // Flower setup, copied from DriveTest.
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         telemetry.addData(
@@ -421,10 +412,6 @@ public class AutoShootSecondAntiJam extends OpMode {
         telemetry.update();
 
         flowerIntakeServo.setPosition(flowerHome());
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
-        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
@@ -446,8 +433,8 @@ public class AutoShootSecondAntiJam extends OpMode {
 
     @Override
     public void loop() {
-        neoWindmill.setPower(0.4);
-        launcher.setVelocity(shotVelocity());
+        flywheel.setWindmill(0.4);
+        flywheel.spinUp(shotVelocity());
         runIntakeWithAntiJam();  // AutoShootSecond: intake.setPower(1)
 
         follower.update();
@@ -465,8 +452,7 @@ public class AutoShootSecondAntiJam extends OpMode {
                 : "none");
 
         if (launching) {
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(shotVelocity()))
-                    <= Math.abs(TurretGap);
+            boolean atSpeed = flywheel.atSpeed(shotVelocity());
             // If the launcher still isn't at speed MaxBlockerWaitTime ms after blockerWaitFromMs
             // (first shot: tag seen; second shot: stage start), launch anyway.
             long msWaited = (System.currentTimeMillis() - startTime) - blockerWaitFromMs;
@@ -474,8 +460,7 @@ public class AutoShootSecondAntiJam extends OpMode {
             if (atSpeed || waitedLongEnough) {
                 telemetry.addLine(atSpeed ? "Blocker Opening"
                         : "Blocker Opening (not at speed, waited " + msWaited + "ms)");
-                blocker.setPosition(BlockerOpen);
-                neoWindmill.setPower(1);
+                flywheel.feed();
             }
         }
         telemetry.update();

@@ -36,16 +36,16 @@ public class AutoShootGarden extends GardenAutoBase {
         if (!boom && elapsed > 14_000) {
             boom = true;
             phase = "garden to seccondPose";
-            launcher.setVelocity(autoLauncherTargetVelocity());
+            flywheel.spinUp(autoLauncherTargetVelocity());
             switchTo(follow(follower, GardenToSecond()));
         }
         if (elapsed > 18_000 && elapsed < 26_000) {
-            launcher.setVelocity(autoLauncherTargetVelocity());
-            if (launcher.getVelocity() >= autoLauncherMinVelocity()) {
-                neoWindmill.setPower(1);
+            flywheel.spinUp(autoLauncherTargetVelocity());
+            if (flywheel.getVelocity() >= autoLauncherMinVelocity()) {
+                flywheel.setWindmill(1);
                 intakePower += 0.5;
             } else {
-                neoWindmill.setPower(0.6);
+                flywheel.setWindmill(0.6);
             }
         }
         if (!kaboom && elapsed > 26_000) {

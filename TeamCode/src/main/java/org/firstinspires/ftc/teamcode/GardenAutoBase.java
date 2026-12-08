@@ -11,10 +11,6 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.pedropathing.ivy.Command;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -29,7 +25,6 @@ import static com.pedropathing.ivy.groups.Groups.repeat;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
-import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.GardenConfig.*;
 import static org.firstinspires.ftc.config.TurretConfig.*;
@@ -65,13 +60,10 @@ public abstract class GardenAutoBase extends OpMode {
     // shootPose is set when INIT is pressed, so change SHOOT_HEADING or forward on the
     // dashboard before INIT.
 
-    protected DcMotorEx launcher = null;
-    private DcMotor intake = null;
+    // Launcher, blocker, windmill and intake (also used by the subclasses).
+    protected Flywheel flywheel = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard), same as DriveTest.
     private Servo flowerIntakeServo = null;
-    // Gate in front of the launcher, same as DriveTest: 0.3 = open (shooting), 0 = closed.
-    protected Servo blocker = null;
-    protected DcMotor neoWindmill = null;
     protected double intakePower;
 
     // Which step of the auto we're in; shown every loop.
@@ -268,22 +260,12 @@ public abstract class GardenAutoBase extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
         follower.update();
-        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
-        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
-        neoWindmill.setPower(0);
+        // Launcher (with TurretConfig.launcherPidf()), blocker closed, windmill off, intake.
+        flywheel = new Flywheel(hardwareMap);
         // Flower setup, copied from DriveTest; start at the base (home) position.
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         flowerIntakeServo.setPosition(flowerHome());
-        blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(BlockerBase);
-        launcher =hardwareMap.get(DcMotorEx.class, "launcher");
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
-        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
-        intake = hardwareMap.get(DcMotor.class, "intake");
-        intake.setZeroPowerBehavior(BRAKE);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
@@ -310,14 +292,14 @@ public abstract class GardenAutoBase extends OpMode {
         if (speed < 100) {
             throw new RuntimeException("wrong speed " + speed);
         }
-        launcher.setVelocity(speed);
+        flywheel.spinUp(speed);
         phase = "driving to shootPose: " + speed + ":" + shootPose;
     }
 
     @Override
     public void loop() {
-        intake.setPower(1);
-        neoWindmill.setPower(0.4);
+        flywheel.setIntake(1);
+        flywheel.setWindmill(0.4);
 
         follower.update();
         Scheduler.execute();
@@ -326,7 +308,7 @@ public abstract class GardenAutoBase extends OpMode {
         telemetry.addData("Phase", phase);
         telemetry.addData("Time (s)", "%.1f", elapsed / 1000.0);
         telemetry.addData("Launcher", "target %d,actual %.0f",
-                TurretVelocity, launcher.getVelocity());
+                TurretVelocity, flywheel.getVelocity());
         telemetry.addData("Shoot heading (deg)", "using %d (dashboard now %d)",
                 shootHeadingUsed, SHOOT_HEADING);
         telemetry.addData("X", follower.pose().x());
@@ -341,12 +323,11 @@ public abstract class GardenAutoBase extends OpMode {
         telemetry.addData("Hive tip", tipStatus);
 
         if (elapsed >= gardenStartMs) {
-            launcher.setVelocity(0);
-            neoWindmill.setPower(0);
-            launcher.setPower(0);
+            flywheel.stopLauncher();
+            flywheel.setWindmill(0);
             if (!launch_Done) {
                 launch_Done = true;
-                blocker.setPosition(BlockerBase);
+                flywheel.closeBlocker();
                 phase = "driving to garden approach";
                 schedule(follow(follower, toGardenAproach()));
             }
@@ -366,16 +347,14 @@ public abstract class GardenAutoBase extends OpMode {
 
         if (!launch_Done) {
             phase = "shooting";
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
-                    <= Math.abs(TurretGap);
+            boolean atSpeed = flywheel.atSpeed(TurretVelocity);
             // Shooting starts at PLAY, so if the launcher still isn't at speed
             // MaxBlockerWaitTime ms after PLAY, shoot anyway.
             boolean waitedLongEnough = elapsed >= MaxBlockerWaitTime;
             if (atSpeed || waitedLongEnough) {
                 telemetry.addLine(atSpeed ? "Blocker Opening"
                         : "Blocker Opening (not at speed, waited " + elapsed + "ms)");
-                blocker.setPosition(BlockerOpen);
-                neoWindmill.setPower(1);
+                flywheel.feed();
                 if (!blockerOpened) {
                     // First time open: shoot for SHOOT_END_MS from now (unless the hive tips).
                     blockerOpened = true;

@@ -29,7 +29,6 @@
 
 package org.firstinspires.ftc.teamcode;
 
-import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 import static org.firstinspires.ftc.config.AntiJamConfig.INTAKE_JAM_AMPS;
 import static org.firstinspires.ftc.config.AntiJamConfig.INTAKE_SPINUP_MS;
@@ -37,8 +36,6 @@ import static org.firstinspires.ftc.config.AntiJamConfig.INTAKE_UNJAM_REVERSE_MS
 import static org.firstinspires.ftc.config.FlowerConfig.flower90Deg;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerHome;
 import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerBase;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
 import static org.firstinspires.ftc.config.TurretConfig.DriveVelocity;
 import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
 import static org.firstinspires.ftc.config.TurretConfig.TURRET_BASE;
@@ -54,7 +51,6 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -70,8 +66,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 public class TrueDriveAntiJam extends OpMode {
 
     private DcMotor frontRight, frontLeft, backRight, backLeft;
-    private DcMotorEx launcher = null;
-    private DcMotor neoWindmill = null;
+    // Launcher, blocker, windmill and intake.
+    private Flywheel flywheel = null;
     private long rightBumperHeldSince = -1;
     // Windmill power just before R1 was pressed, restored on release (see launch()).
     private double windmillBeforeShot = 0;
@@ -79,8 +75,8 @@ public class TrueDriveAntiJam extends OpMode {
     // Longest loop time counted toward one step, so a slow loop can't turn into a jump.
     private static final double TURRET_MAX_STEP_DT = 0.05;
     // Manual turret limits (servo position), same range as the old click steps used.
+    // flywheel.intake, kept as its own name for the anti-jam (current readings).
     private DcMotorEx intake = null;
-    private Servo blocker = null;
     // Flower positions come from FlowerConfig (tunable on FTC Dashboard).
     double flowerPos;
     boolean noHolding = true;
@@ -133,20 +129,15 @@ public class TrueDriveAntiJam extends OpMode {
         frontLeft = hardwareMap.get(DcMotor.class, "leftFront");
         backRight = hardwareMap.get(DcMotor.class, "rightBack");
         backLeft = hardwareMap.get(DcMotor.class, "leftBack");
-        intake = hardwareMap.get(DcMotorEx.class, "intake");
+        // Launcher (with TurretConfig.launcherPidf()), blocker closed, windmill off, intake.
+        flywheel = new Flywheel(hardwareMap);
+        intake = flywheel.intake;
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         // isOverCurrent() turns true above this current; used by the anti-jam.
         intake.setCurrentAlert(INTAKE_JAM_AMPS, CurrentUnit.AMPS);
 
-        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
-        neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         turret = hardwareMap.get(Servo.class, "turret");
-        blocker = hardwareMap.get(Servo.class, "blocker");
-        blocker.setDirection(Servo.Direction.REVERSE);
-        blocker.setPosition(BlockerBase);
-        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         turret.setPosition(TURRET_BASE);
-        intake.setZeroPowerBehavior(BRAKE);
         flowerIntakeServo = hardwareMap.get(Servo.class, "flowey");
         flowerIntakeServo.setDirection(Servo.Direction.FORWARD);
         // Read flowerHome() here rather than at construction so a dashboard change applies
@@ -164,8 +155,6 @@ public class TrueDriveAntiJam extends OpMode {
         frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
         backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         backRight.setDirection(DcMotorSimple.Direction.FORWARD);
-        neoWindmill.setPower(0);
-        neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
 
         /*
          * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
@@ -176,15 +165,12 @@ public class TrueDriveAntiJam extends OpMode {
         frontLeft.setZeroPowerBehavior(FLOAT);
         backLeft.setZeroPowerBehavior(FLOAT);
         backRight.setZeroPowerBehavior(FLOAT);
-        intake.setZeroPowerBehavior(BRAKE);
 
 
         // The Pinpoint ("odo") is set up by the follower's localizer in Constants.create(),
         // with the tuned pod offsets. Don't reconfigure it here: setting the offsets to 0
         // made turning in place read as x/y movement.
 
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
         // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
         follower.setPose(cornerPose);
@@ -360,7 +346,7 @@ public class TrueDriveAntiJam extends OpMode {
     // intake controls leave it alone (they still drive the intake motor).
     private void setWindmillUnlessShooting(double power) {
         if (!gamepad1.right_bumper) {
-            neoWindmill.setPower(power);
+            flywheel.setWindmill(power);
         }
     }
 
@@ -435,42 +421,39 @@ public class TrueDriveAntiJam extends OpMode {
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
     // releasing R1 stops the launcher and closes the blocker.
     void launch() {
-        String speed = launcher.getVelocity() + ":" + DriveVelocity + ": " + (DriveVelocity - TurretGap);
+        String speed = flywheel.getVelocity() + ":" + DriveVelocity + ": " + (DriveVelocity - TurretGap);
         telemetry.addData("Launcher Speed", speed);
         if (gamepad1.right_bumper) {
-            launcher.setVelocity(DriveVelocity);
+            flywheel.spinUp(DriveVelocity);
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
                 // Remember the windmill power so it can be restored when R1 is released.
-                windmillBeforeShot = neoWindmill.getPower();
+                windmillBeforeShot = flywheel.getWindmill();
             }
             // Open the blocker when ANY of these is true:
             //   1. launcher speed is within TurretGap of Driver
             //   2. R1 has been held for at least MaxBlockerWaitTime ms
             //   3. X is pressed (manual override)
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(DriveVelocity))
-                    <= Math.abs(TurretGap);
             boolean waitedLongEnough = System.currentTimeMillis() - rightBumperHeldSince
                     >= MaxBlockerWaitTime;
-            if (atSpeed || waitedLongEnough || gamepad1.x) {
+            if (flywheel.atSpeed(DriveVelocity) || waitedLongEnough || gamepad1.x) {
                 telemetry.addLine("Blocker Opening");
-                blocker.setPosition(BlockerOpen);
-                neoWindmill.setPower(1);
+                flywheel.feed();
             }
         } else {
             if (rightBumperHeldSince >= 0) {
                 // R1 just released: windmill back to windmillSpeed if the intake is running,
                 // otherwise back to whatever it was before R1 was pressed. Done once, so
                 // the intake controls are free to change it afterwards.
-                if (intake.getPower() != 0) {
-                    neoWindmill.setPower(windmillSpeed);
+                if (flywheel.getIntake() != 0) {
+                    flywheel.setWindmill(windmillSpeed);
                 } else {
-                    neoWindmill.setPower(windmillBeforeShot);
+                    flywheel.setWindmill(windmillBeforeShot);
                 }
             }
             rightBumperHeldSince = -1;
-            launcher.setVelocity(0);
-            blocker.setPosition(BlockerBase);
+            flywheel.stopLauncher();
+            flywheel.closeBlocker();
         }
     }
 

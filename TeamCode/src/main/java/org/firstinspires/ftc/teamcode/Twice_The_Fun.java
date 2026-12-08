@@ -22,8 +22,6 @@ import static org.firstinspires.ftc.config.GardenConfig.CHECK_POSE_Y;
 import static org.firstinspires.ftc.config.GardenConfig.SECOND_POSE_HEADING;
 import static org.firstinspires.ftc.config.GardenConfig.SECOND_POSE_X;
 import static org.firstinspires.ftc.config.GardenConfig.SECOND_POSE_Y;
-import static org.firstinspires.ftc.config.TurretConfig.BlockerOpen;
-import static org.firstinspires.ftc.config.TurretConfig.TurretGap;
 import static org.firstinspires.ftc.config.TurretConfig.MaxBlockerWaitTime;
 import static org.firstinspires.ftc.config.TurretConfig.TurretAutoFirstVelocity;
 
@@ -128,13 +126,12 @@ public class Twice_The_Fun extends GardenAutoBase {
         if (!boom && elapsed > 14_000) {
             boom = true;
             phase = checkDone ? "hive tipped late, going to seccondPose" : "garden to seccondPose";
-            launcher.setVelocity(TurretAutoFirstVelocity);
+            flywheel.spinUp(TurretAutoFirstVelocity);
             switchTo(follow(follower, toSecond()));
         }
         if (elapsed > SECOND_SHOOT_START_MS && elapsed < 25_000) {
-            launcher.setVelocity(TurretAutoFirstVelocity);
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretAutoFirstVelocity))
-                    <= Math.abs(TurretGap);
+            flywheel.spinUp(TurretAutoFirstVelocity);
+            boolean atSpeed = flywheel.atSpeed(TurretAutoFirstVelocity);
             // If the launcher still isn't at speed MaxBlockerWaitTime ms after this shooting
             // stage started (18s), shoot anyway.
             long msWaited = elapsed - SECOND_SHOOT_START_MS;
@@ -142,13 +139,13 @@ public class Twice_The_Fun extends GardenAutoBase {
             if (atSpeed || waitedLongEnough) {
                 telemetry.addLine(atSpeed ? "Blocker Opening"
                         : "Blocker Opening (not at speed, waited " + msWaited + "ms)");
-                blocker.setPosition(BlockerOpen);
-                neoWindmill.setPower(1);
+                flywheel.feed();
             }
         }
         if (!kaboom && elapsed > 25_000) {
             kaboom = true;
-            blocker.setPosition(0);
+            // Position 0, not BlockerBase (0.13): kept as it was.
+            flywheel.blocker.setPosition(0);
             phase = "parking";
             switchTo(follow(follower, park()));
         }
