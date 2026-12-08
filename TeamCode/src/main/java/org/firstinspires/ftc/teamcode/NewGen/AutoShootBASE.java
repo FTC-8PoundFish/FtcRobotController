@@ -40,7 +40,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 import java.util.HashSet;
 import java.util.Set;
@@ -410,7 +410,7 @@ public abstract class AutoShootBASE extends OpMode {
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+                DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(APRILTAG_PIPELINE);

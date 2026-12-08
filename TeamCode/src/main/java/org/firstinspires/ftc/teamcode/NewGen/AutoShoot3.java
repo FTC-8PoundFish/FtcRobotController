@@ -27,7 +27,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
@@ -141,7 +141,7 @@ public class AutoShoot3 extends OpMode {
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+                DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setZeroPowerBehavior(BRAKE);
         leftIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");

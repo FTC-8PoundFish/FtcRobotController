@@ -40,7 +40,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 //@TeleOp(name = "TurretTest", group = "OpMode")
 public class TurretTest extends OpMode {
@@ -81,7 +81,7 @@ public class TurretTest extends OpMode {
         intake.setZeroPowerBehavior(BRAKE);
         launcher.setDirection(DcMotorSimple.Direction.REVERSE);
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
     }
 
     @Override

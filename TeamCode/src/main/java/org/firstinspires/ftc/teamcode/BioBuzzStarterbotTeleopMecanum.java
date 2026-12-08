@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 
 /*
  * This file includes a teleop (driver-controlled) file for the goBILDA® StarterBot with Mecanum
@@ -48,8 +48,9 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final int LAUNCHER_TARGET_VELOCITY = 1250; // 2678 RPM
-    public final int LAUNCHER_MIN_VELOCITY = 1200; // 2571 RPM
+    // ~50 below the old 1250 / 1200, to match the new launcher PIDF (see TurretConfig).
+    public final int LAUNCHER_TARGET_VELOCITY = 1200;
+    public final int LAUNCHER_MIN_VELOCITY = 1150;
 
     /*
      * These four variables store the power we need to apply to the motors. In other cases, we may
@@ -119,7 +120,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+                DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
 
         /*
          * set Feeders to an initial value to initialize the servo controller

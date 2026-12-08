@@ -16,10 +16,11 @@ import com.acmerobotics.dashboard.config.Config;
 // (forward moved to TurretConfig), so it's hidden from FTC Dashboard. Uncomment to tune it again.
 //@Config
 public class LauncherConfig {
-    private static final int DEFAULT_LAUNCHER_TARGET_VELOCITY = 1423;
+    // ~50 below the old 1423 / 1408, to match the new launcher PIDF (see TurretConfig).
+    private static final int DEFAULT_LAUNCHER_TARGET_VELOCITY = 1373;
     private static final int DEFAULT_LAUNCHER_GAP = 55;
 
-    private static final int DEFAULT_AUTO_LAUNCHER_TARGET_VELOCITY = 1408;
+    private static final int DEFAULT_AUTO_LAUNCHER_TARGET_VELOCITY = 1358;
     private static final int DEFAULT_AUTO_LAUNCHER_GAP = 55;
 
     // Launcher speed to shoot at.

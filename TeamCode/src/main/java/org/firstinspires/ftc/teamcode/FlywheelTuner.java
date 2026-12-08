@@ -29,8 +29,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  * Controls (gamepad1):
  *   A             toggle the launcher on/off at TARGET_VELOCITY (velocity PIDF)
  *   B (hold)      full power, no PID: measures max velocity and suggests F = 32767 / max
- *   right bumper  (hold) open the blocker and feed with the windmill, e.g. to fire 4 balls;
- *                 with GATE_FEED, the windmill pauses whenever the speed is out of GAP
+ *   right bumper  (hold) open the blocker and feed with the windmill (pollen path) and the
+ *                 intake together, e.g. to fire 4 balls (the 4th sits outside the pollen path
+ *                 and only the intake can push it); with GATE_FEED, both pause whenever the
+ *                 speed is out of GAP
  *   right trigger press to toggle the blocker open/closed (load balls through the gate)
  *   X             reset the burst stats
  *
@@ -42,6 +44,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 public class FlywheelTuner extends OpMode {
     private DcMotorEx launcher;
     private DcMotor neoWindmill;
+    private DcMotor intake;
     private Servo blocker;
 
     private boolean launcherOn = false;
@@ -72,11 +75,16 @@ public class FlywheelTuner extends OpMode {
         neoWindmill = hardwareMap.get(DcMotor.class, "NEO");
         neoWindmill.setDirection(DcMotorSimple.Direction.REVERSE);
         neoWindmill.setPower(0);
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        intake.setPower(0);
         blocker = hardwareMap.get(Servo.class, "blocker");
         blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BlockerBase);
 
         // Send telemetry to both the Driver Station and the dashboard (for graphs).
+        // Send to the dashboard every 25 ms (default 100 ms) so each ball's dip shows separately.
+        FtcDashboard.getInstance().setTelemetryTransmissionInterval(25);
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         telemetry.addLine("A = launcher on/off, hold B = measure max, hold RB = feed, RT = blocker toggle, X = reset stats");
         telemetry.update();
@@ -127,10 +135,15 @@ public class FlywheelTuner extends OpMode {
         rtWasDown = gamepad1.right_trigger_pressed;
         if (feeding) {
             blocker.setPosition(BlockerOpen);
-            neoWindmill.setPower(!GATE_FEED || inBand ? FEED_POWER : 0);
+            // Pollen path (windmill) and intake together: the 4th ball sits outside the pollen
+            // path tube, so only the intake can push it in.
+            double feedPower = !GATE_FEED || inBand ? FEED_POWER : 0;
+            neoWindmill.setPower(feedPower);
+            intake.setPower(feedPower);
         } else {
             blocker.setPosition(blockerToggledOpen ? BlockerOpen : BlockerBase);
             neoWindmill.setPower(0);
+            intake.setPower(0);
         }
 
         // Burst stats: a drop below the band while the launcher runs counts as a shot.
@@ -192,6 +205,7 @@ public class FlywheelTuner extends OpMode {
     public void stop() {
         launcher.setPower(0);
         neoWindmill.setPower(0);
+        intake.setPower(0);
         blocker.setPosition(BlockerBase);
     }
 }

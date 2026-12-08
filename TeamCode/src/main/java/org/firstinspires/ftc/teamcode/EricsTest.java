@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import static org.firstinspires.ftc.config.BericBericConfig.*;
@@ -135,7 +135,7 @@ public class EricsTest extends OpMode {
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+                DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
 
         // ======================================
         // PEDRO PATHING

@@ -15,18 +15,26 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config
 public class FlywheelTunerConfig {
-    // Velocity PIDF for the launcher motor (the values every OpMode uses today).
-    public static double P = 40;
+    // Velocity PIDF for the launcher motor, tuned with this OpMode (Dec 2026): idle holds the
+    // target, 4-ball burst recovers in ~0.4-0.5 s, all 4 balls scored. The other OpModes use the
+    // same values from TurretConfig.launcherPidf(); the old (40, 0, 0, 12.5) idled ~50 ticks/s
+    // below its target.
+    // P = 80 gave no faster recovery (motor already at full power in the dip) and a noisier idle.
+    public static double P = 60;
     public static double I = 0;
     public static double D = 0;
-    public static double F = 12.5;
+    // 32767 / 2480 (max velocity) = 13.21; 13.5 removes the remaining offset below target.
+    public static double F = 13.5;
 
     // Launcher target (ticks/s) and the "at speed" band, same meaning as TurretConfig.
-    public static double TARGET_VELOCITY = 1398;
+    // 1350 is about what the old PIDF really ran at with its 1398 target; 1398 also scored all
+    // 4 with P = 60, but with P = 80 one ball overshot.
+    public static double TARGET_VELOCITY = 1350;
     public static double GAP = 55;
 
-    // Feeding while right bumper is held. With GATE_FEED on, the windmill only runs while the
-    // launcher is within GAP of the target (pauses during recovery), like the proposed fix.
+    // Feeding while right bumper is held: windmill (pollen path) and intake both run at
+    // FEED_POWER. With GATE_FEED on, both only run while the launcher is within GAP of the
+    // target (pause during recovery), like the proposed fix.
     public static double FEED_POWER = 1.0;
     public static boolean GATE_FEED = false;
 }

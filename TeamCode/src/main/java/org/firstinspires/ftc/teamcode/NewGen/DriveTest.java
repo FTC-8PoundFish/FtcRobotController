@@ -49,7 +49,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.config.TurretConfig;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.RobotRocker;
@@ -199,7 +199,7 @@ public class DriveTest extends OpMode {
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+                DcMotor.RunMode.RUN_USING_ENCODER, TurretConfig.launcherPidf());
         Pose cornerPose = new Pose(0, 0, Math.toRadians(0));
         // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for
         // heading

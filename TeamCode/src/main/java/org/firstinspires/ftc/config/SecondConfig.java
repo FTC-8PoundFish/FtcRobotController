@@ -46,7 +46,8 @@ public class SecondConfig {
     // Max time for each drive (forward or back), in case the robot can't quite reach the end.
     public static int SECOND_JIGGLE_HALF_MS = 400;
     // AutoShootBASE's own launcher speed and feed gap.
-    private static final int DEFAULT_SECOND_LAUNCHER_TARGET_VELOCITY = 1408;
+    // ~50 below the old 1408, to match the new launcher PIDF (see TurretConfig).
+    private static final int DEFAULT_SECOND_LAUNCHER_TARGET_VELOCITY = 1358;
     private static final int DEFAULT_SECOND_LAUNCHER_GAP = 55;
 
     public static int secondLauncherTargetVelocity = DEFAULT_SECOND_LAUNCHER_TARGET_VELOCITY;
