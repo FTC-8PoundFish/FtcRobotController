@@ -112,7 +112,7 @@ public class AutoShootSecond extends OpMode {
     // Accept both clusters of our color, in case the robot sees the other cell or the
     // stickers are swapped between cells.
     protected static final int RED_TAG_MIN = 30, RED_TAG_MAX = 33;
-    protected static final int BLUE_TAG_MIN = 42, BLUE_TAG_MAX = 45;
+    protected static final int BLUE_TAG_MIN = 38, BLUE_TAG_MAX = 41;
     private Limelight3A limelight;
     private boolean watchingForNewTag = false;
     private int newTagId = -1;
@@ -134,6 +134,15 @@ public class AutoShootSecond extends OpMode {
     }
     private Path shootToPark() {
         return line(shootPose, park).linear(shootPose, park);
+    }
+    // No tag seen: step NO_TAG_FORWARD_INCHES forward from shootPose before parking.
+    private static final double NO_TAG_FORWARD_INCHES = 10;
+    private final Pose noTagStep = p.of(shootPose.x() - NO_TAG_FORWARD_INCHES, shootPose.y(), 0);
+    private Path shootToNoTagStep() {
+        return line(shootPose, noTagStep).linear(shootPose, noTagStep);
+    }
+    private Path noTagStepToPark() {
+        return line(noTagStep, park).linear(noTagStep, park);
     }
     private Path secondShot() {
         return line(flowerPose, twiceTheFun).linear(flowerPose, twiceTheFun);
@@ -189,6 +198,7 @@ public class AutoShootSecond extends OpMode {
                 instant(() -> {
                     // Flower down, same as dpad_down in DriveTest.
                     double flowerDown = Math.max(0.0, Math.min(1.0, flowerHome() + flower90Deg()));
+                    flowerIntakeServo.setPosition(flowerDown);
                     flowerIntakeServo.setPosition(flowerDown);
                     autoStage = "lowering flower to: " + flowerDown;
                 }),
@@ -287,10 +297,14 @@ public class AutoShootSecond extends OpMode {
                     return flowerThenPark;
                 }));
         // Tag never seen before time ran low: don't shoot, drive straight through to park.
+        // First move NO_TAG_FORWARD_INCHES forward (away from the wall, same direction as
+        // "forward" to shootPose) so the drive to park doesn't hit the flower.
         Command noTagPark = sequential(
                 instant(() -> autoStage = "no tag, parking without shooting"),
                 driveToShoot,
-                parkFromShoot("no tag seen"));
+                instant(() -> autoStage = "no tag: forward " + NO_TAG_FORWARD_INCHES + "in, then park"),
+                follow(follower, shootToNoTagStep()),
+                follow(follower, noTagStepToPark()));
         return sequential(
                 instant(() -> {
                     watchingForNewTag = true;  // loop() sets newTagId when that tag shows up

@@ -16,7 +16,7 @@ import com.acmerobotics.dashboard.config.Config;
 public class FlowerConfig {
     private static final double DEFAULT_FLOWER_HOME = 0.0;
     private static final double DEFAULT_FLOWER_90_DEG = 0.715;
-    private static final double DEFAULT_FLOWER_NECTAR_BLOCK = 0.36;
+    private static final double DEFAULT_FLOWER_NECTAR_BLOCK = 0.56;
     private static final double DEFAULT_FLOWER_NUDGE_PER_SEC = 0.25;
 
     // Flower servos are mirrored: the left one is set to REVERSE, so sending the same

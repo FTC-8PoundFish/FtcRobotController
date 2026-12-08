@@ -45,6 +45,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import static org.firstinspires.ftc.config.FlowerConfig.flowerNectarBlock;
 import static org.firstinspires.ftc.config.TurretConfig.*;
 
 
@@ -77,6 +78,7 @@ public class TrueDrive extends OpMode {
     // Last flower button action and when it happened, for telemetry.
     private String lastFlowerAction = "none";
     private double lastFlowerActionTime = -1;
+    private boolean flowerAWasDown = false;   // a held last loop (to log once per press)
     // Turret position in 45-degree steps from TURRET_BASE: -2 = TURRET_MIN (-90 deg),
     // 0 = TURRET_BASE, +2 = TURRET_MAX (+90 deg).
     private int turretStep = 0;
@@ -300,73 +302,91 @@ public class TrueDrive extends OpMode {
         }
     }
 
-    // Flower: dpad_down = home + 90 degrees, dpad_up = home.
+    // Flower: dpad_down = home + 90 degrees, dpad_up = home, a = home + nectar block.
+    //   a (takes priority over the dpad): go to flowerHome() + flowerNectarBlock() and stay
+    //   there after release, until a dpad press moves the flower again.
     //   Short click (released before FLOWER_LONG_PRESS_SEC): jump to the position on release.
     //   Long press: after FLOWER_LONG_PRESS_SEC, move slowly while held (dpad_down toward
     //   home + 90, dpad_up toward home) and stop where it is when released.
     private void handleFlower() {
         boolean down = gamepad1.dpad_down;
         boolean up = gamepad1.dpad_up;
-        boolean pressed = down != up;  // ignore both held at once
         double now = getRuntime();
-
-        if (pressed) {
-            if (flowerPressedSince < 0) {
-                flowerPressedSince = now;
-                flowerPressedDown = down;
-            }
-            if (now - flowerPressedSince >= FLOWER_LONG_PRESS_SEC) {
-                // Long press: slow move. dpad_down goes the direction of flower90Deg().
-                double dir = Math.signum(flower90Deg());
-                if (dir == 0) dir = 1;
-                double step = FLOWER_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
-                setFlower(flowerPos + (flowerPressedDown ? dir : -dir) * step);
-                lastFlowerAction = flowerPressedDown ? "dpad_down held: moving" : "dpad_up held: moving";
+        if (gamepad1.a) {
+            double nectar = flowerHome() + flowerNectarBlock();
+            setFlower(nectar);
+            if (!flowerAWasDown) {
+                // Log once per press, not every loop.
+                lastFlowerAction = String.format("a: nectar block, home %.3f + %.3f = %.3f",
+                        flowerHome(), flowerNectarBlock(), nectar);
                 lastFlowerActionTime = now;
             }
-        } else if (flowerPressedSince >= 0) {
-            // Button released.
-            if (now - flowerPressedSince < FLOWER_LONG_PRESS_SEC) {
-                // Short click: old behavior.
-                if (flowerPressedDown) {
-                    setFlower(flowerHome() + flower90Deg());
-                    lastFlowerAction = "dpad_down click: home + 90: " + (flowerHome() + flower90Deg());
-                } else {
-                    setFlower(flowerHome());
-                    lastFlowerAction = "dpad_up click: home: " + flowerHome();
-                }
-            } else {
-                lastFlowerAction = "long press released: stopped";
-            }
-            lastFlowerActionTime = now;
+            flowerAWasDown = true;
+            // Forget any dpad press in progress, so releasing it after a doesn't jump the flower.
             flowerPressedSince = -1;
+        } else {
+            flowerAWasDown = false;
+            boolean pressed = down != up;  // ignore both held at once
+
+            if (pressed) {
+                if (flowerPressedSince < 0) {
+                    flowerPressedSince = now;
+                    flowerPressedDown = down;
+                }
+                if (now - flowerPressedSince >= FLOWER_LONG_PRESS_SEC) {
+                    // Long press: slow move. dpad_down goes the direction of flower90Deg().
+                    double dir = Math.signum(flower90Deg());
+                    if (dir == 0) dir = 1;
+                    double step = FLOWER_MANUAL_PER_SEC * Math.min(loopDt, TURRET_MAX_STEP_DT);
+                    setFlower(flowerPos + (flowerPressedDown ? dir : -dir) * step);
+                    lastFlowerAction = flowerPressedDown ? "dpad_down held: moving" : "dpad_up held: moving";
+                    lastFlowerActionTime = now;
+                }
+            } else if (flowerPressedSince >= 0) {
+                // Button released.
+                if (now - flowerPressedSince < FLOWER_LONG_PRESS_SEC) {
+                    // Short click: old behavior.
+                    if (flowerPressedDown) {
+                        setFlower(flowerHome() + flower90Deg());
+                        lastFlowerAction = "dpad_down click: home + 90: " + (flowerHome() + flower90Deg());
+                    } else {
+                        setFlower(flowerHome());
+                        lastFlowerAction = "dpad_up click: home: " + flowerHome();
+                    }
+                } else {
+                    lastFlowerAction = "long press released: stopped";
+                }
+                lastFlowerActionTime = now;
+                flowerPressedSince = -1;
+            }
         }
-        // Shown every loop so the last action stays on screen after the button is released.
+
+        // Shown every loop (y or dpad) so the last action stays on screen after release.
         telemetry.addData("Flower", "%s, pos %.3f (%.1fs ago)", lastFlowerAction, flowerPos,
-                lastFlowerActionTime < 0 ? 0 : getRuntime() - lastFlowerActionTime);
-        // Debug: what the servo was last told, and whether the dpad presses are seen.
-        telemetry.addData("Flower debug", "getPosition %.3f, dpad_up %b, dpad_down %b, held %.2fs",
-                flowerIntakeServo.getPosition(), up, down,
+                lastFlowerActionTime < 0 ? 0 : now - lastFlowerActionTime);
+        // Debug: what the servo was last told, and whether the button presses are seen.
+        telemetry.addData("Flower debug", "getPosition %.3f, a %b, dpad_up %b, dpad_down %b, held %.2fs",
+                flowerIntakeServo.getPosition(), gamepad1.a, up, down,
                 flowerPressedSince < 0 ? 0 : now - flowerPressedSince);
     }
 
     // Launcher and blocker: R1 spins up the launcher and opens the blocker once ready;
     // releasing R1 stops the launcher and closes the blocker.
     void launch() {
-        String speed = launcher.getVelocity() + ":" + TurretVelocity + ": " + (TurretVelocity - TurretGap);
+        String speed = launcher.getVelocity() + ":" + DriveVelocity + ": " + (DriveVelocity - TurretGap);
         telemetry.addData("Launcher Speed", speed);
         if (gamepad1.right_bumper) {
-            launcher.setVelocity(TurretVelocity);
+            launcher.setVelocity(DriveVelocity);
             if (rightBumperHeldSince < 0) {
                 rightBumperHeldSince = System.currentTimeMillis();
                 // Remember the windmill power so it can be restored when R1 is released.
                 windmillBeforeShot = neoWindmill.getPower();
             }
             // Open the blocker when ANY of these is true:
-            //   1. launcher speed is within TurretGap of TurretVelocity
+            //   1. launcher speed is within TurretGap of Driver
             //   2. R1 has been held for at least MaxBlockerWaitTime ms
             //   3. X is pressed (manual override)
-            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(TurretVelocity))
+            boolean atSpeed = Math.abs(Math.abs(launcher.getVelocity()) - Math.abs(DriveVelocity))
                     <= Math.abs(TurretGap);
             boolean waitedLongEnough = System.currentTimeMillis() - rightBumperHeldSince
                     >= MaxBlockerWaitTime;

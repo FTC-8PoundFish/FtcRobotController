@@ -89,7 +89,8 @@ public abstract class GardenAutoBase extends OpMode {
 
     // Hive tip detection with the Limelight (AprilTag pipeline, same as AutoShootSecond).
     private static final int APRILTAG_PIPELINE = 1;
-    private static final int TIP_TAG_MIN = 34, TIP_TAG_MAX = 41;
+    private static final int RED_TIP_TAG_MIN = 34, RED_TIP_TAG_MAX = 37;
+    private static final int BLUE_TIP_TAG_MIN = 42, BLUE_TIP_TAG_MAX = 45;
     private Limelight3A limelight;
     private int tipTagId = -1;            // the tag we track, -1 until one is seen
     private boolean tagVisible = false;   // tipTagId seen this loop
@@ -185,14 +186,14 @@ public abstract class GardenAutoBase extends OpMode {
         }
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             int id = tag.getFiducialId();
-            if (id >= TIP_TAG_MIN && id <= TIP_TAG_MAX) {
+            if ((id >= RED_TIP_TAG_MIN && id <= RED_TIP_TAG_MAX) ||  (id >= BLUE_TIP_TAG_MIN && id <= BLUE_TIP_TAG_MAX)){
                 ids.add(id);
             }
         }
         return ids;
     }
 
-    // Reads the Limelight: picks the first tag 34-41 to track, then each loop records
+    // Reads the Limelight: picks the first tag 34-37 to track, then each loop records
     // whether that tag is visible and its tx / ty.
     private void updateTag() {
         tagVisible = false;
@@ -202,7 +203,7 @@ public abstract class GardenAutoBase extends OpMode {
         }
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             int id = tag.getFiducialId();
-            if (id < TIP_TAG_MIN || id > TIP_TAG_MAX) {
+            if (id < RED_TIP_TAG_MIN || (id > RED_TIP_TAG_MAX && id < BLUE_TIP_TAG_MIN))  {
                 continue;
             }
             if (tipTagId < 0) {
